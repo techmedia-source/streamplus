@@ -24,7 +24,6 @@ Fatto: "Agent in avvio" con hub_status vuoto; guasti del simulatore con "riprist
 
 - [ ] Prova del Dettaglio ingresso e dei guasti con l'account vero e il Simulatore aperto in un'altra scheda: da qui non si possono aprire sessioni sul Supabase dell'utente.
 - [ ] Verificare con lo StreamHub vero a quale registrazione (unità o StreamHub) si riferisce lo stato riportato per un ingresso: oggi si assume StreamHub.
-- [ ] Stato "scaduto" scritto nel database: oggi l'app lo ricava dall'ora di scadenza; l'Agent vero (o un compito del database) dovrà marcarlo.
 - [ ] Simulatore: lo stato "in esecuzione" non viene simulato (i comandi passano da in coda a fatto o fallito).
 
 Fatto (prompt 5): schermata Regia (matrice ingressi attivi × uscite per tipo, foglio di conferma, comandi route.sdi e route.ip, uscite bloccate con lucchetto, NDI in sola lettura con "comando non ancora disponibile", solo owner, admin e regia; su telefono un tipo di uscita alla volta); Registro in Altro (filtri nell'indirizzo, pagine da 50, esportazione CSV, immutabile; nella RLS owner, admin e regia vedono tutto, gli operatori solo i propri comandi, i viewer nulla); simulatore con 4 SDI (una bloccata), 2 NDI, 2 IP e instradamenti.
@@ -32,5 +31,10 @@ Fatto (prompt 5): schermata Regia (matrice ingressi attivi × uscite per tipo, f
 - [ ] Prova di Regia e Registro con l'account vero e il Simulatore aperto: da qui non si possono aprire sessioni sul Supabase dell'utente. Se esiste già uno StreamHub finto, va rimosso e ricreato per avere le nuove uscite.
 - [ ] Comando route.ndi per le uscite NDI: attende la verifica sull'apparato reale.
 - [ ] Verificare con lo StreamHub vero le chiamate di instradamento (playStream per SDI con l'identificativo dell'uscita, playIPStream per IP con il nome dell'uscita) e i codici di stato delle uscite.
-- [ ] Registro: i comandi di un ingresso spariscono se la riga dell'ingresso viene cancellata dal database (legame a cascata); da decidere con l'utente se conservarli.
 - [ ] Registro azioni completo (inviti, ruoli, MFA) previsto dalla specifica: non richiesto finora.
+
+Fatto (10 dicembre 2026): correzioni al Registro (comandi conservati quando si cancella ingresso o StreamHub, fotografia dei nomi all'invio, pulizia automatica oltre 12 mesi alle 03:14 UTC, apostrofo nel CSV, "scaduto" solo se ancora in coda); immagine coordinata v1.0 (logo, icone della scheda e dell'app, logo vivo nella cornice e nella scheda del browser, sezione Marchio nel catalogo).
+
+- [ ] Comando fermo "in esecuzione": se l'Agent si blocca a metà resta così senza limite; l'Agent vero dovrà scrivere un esito al riavvio.
+- [ ] Conferma dell'utente: punto del logo nel tema chiaro con il rosso del tema chiaro (#C4221A) invece del rosso del PDF; logo vivo attivo sia nell'app sia nell'icona della scheda.
+- [ ] Prova di logo vivo e Registro con l'account vero: da qui non si possono aprire sessioni sul Supabase dell'utente.

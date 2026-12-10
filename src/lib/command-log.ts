@@ -27,7 +27,7 @@ export interface LogRow {
   created_at: string;
   type: string;
   params: unknown;
-  /** Outcome: a command still waiting after its expiry reads "expired". */
+  /** Outcome: a command still queued after its expiry reads "expired". */
   phase: string;
   error: string | null;
   /** From the request to the end of the command; null while it has not ended. */
@@ -37,12 +37,13 @@ export interface LogRow {
   /** Only owner and admin receive it. */
   user_email: string | null;
   input_id: string | null;
-  input_name: string | null;
-  input_slot: number | null;
+  /** Names as they were when the command was sent: the log never shows today's names. */
+  input_label: string | null;
   /** Output of a route command. */
-  output_name: string | null;
-  output_kind: string | null;
-  streamhub_name: string;
+  output_label: string | null;
+  /** Input that was on that output when the route command was sent. */
+  replaced_input_label: string | null;
+  streamhub_label: string | null;
 }
 
 export interface LogFilters {
@@ -102,11 +103,18 @@ export function csvDelimiter(locale: string): ";" | "," {
   return locale === "it" ? ";" : ",";
 }
 
+/**
+ * A text starting with = + - or @ (or a tab or return before them) would run as a formula in a
+ * spreadsheet: an apostrophe in front makes it plain text.
+ */
+export function neutralizeFormula(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
 function csvCell(value: CsvCell, delimiter: string): string {
   if (value === null) return "";
   if (typeof value === "number") return String(value);
-  // A text that a spreadsheet would run as a formula is exported as plain text.
-  const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  const text = neutralizeFormula(value);
   return text.includes('"') || text.includes(delimiter) || /[\r\n]/.test(text)
     ? `"${text.replaceAll('"', '""')}"`
     : text;

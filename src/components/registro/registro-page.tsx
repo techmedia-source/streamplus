@@ -30,7 +30,7 @@ import { commandLabelKey, commandValue } from "@/lib/command-text";
 import type { CommandStatus } from "@/lib/commands";
 import { deliverFile } from "@/lib/downloads";
 import { errorKey } from "@/lib/errors";
-import { inputName, inputSlot } from "@/lib/inputs";
+import { inputName } from "@/lib/inputs";
 import { commandLogScope, type CommandLogScope } from "@/lib/roles";
 import { DESKTOP_QUERY, useMediaQuery } from "@/lib/use-media-query";
 
@@ -141,17 +141,21 @@ function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, 
     row.user_name ??
     row.user_email ??
     t(row.requested_by ? "log.user.unnamed" : "log.user.system");
-  const inputText = (row: LogRow) =>
-    row.input_name ?? (row.input_slot !== null ? inputSlot(row.input_slot) : t("log.input.none"));
+  // Names come from the snapshot taken when the command was sent, never from today's rows.
+  const inputText = (row: LogRow) => row.input_label ?? t("log.input.none");
   const commandText = (type: string) => {
     const key = commandLabelKey(type);
     return key ? t(key) : type;
   };
   const paramsText = (row: LogRow): string | null => {
     if (row.type.startsWith("route.")) {
-      return row.output_name
-        ? `→ ${row.output_name}${row.output_kind ? ` (${row.output_kind.toUpperCase()})` : ""}`
+      const kind = row.type.slice("route.".length).toUpperCase();
+      const target = row.output_label
+        ? `→ ${row.output_label} (${kind})`
         : `→ ${t("regia.log.unknownOutput")}`;
+      return row.replaced_input_label
+        ? `${target} · ${t("log.replaced", { name: row.replaced_input_label })}`
+        : target;
     }
     const value = commandValue(row.params);
     if (value !== null && row.type === COMMAND.liveSetLatency) {
@@ -192,6 +196,7 @@ function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, 
         t("log.col.type"),
         t("log.csv.code"),
         t("log.col.params"),
+        t("log.csv.replaced"),
         t("log.col.outcome"),
         t("log.csv.error"),
         t("log.csv.durationMs"),
@@ -201,11 +206,12 @@ function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, 
         row.created_at,
         userText(row),
         row.user_email,
-        row.streamhub_name,
+        row.streamhub_label,
         inputText(row),
         commandText(row.type),
         row.type,
         paramsText(row),
+        row.replaced_input_label,
         t(phaseLabel[phaseOf(row)]),
         row.error,
         row.duration_ms,

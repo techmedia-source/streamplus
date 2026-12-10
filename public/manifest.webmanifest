@@ -1,7 +1,7 @@
 {
   "name": "StreamPlus",
   "short_name": "StreamPlus",
-  "description": "Control room in tasca per le dirette su Haivision StreamHub.",
+  "description": "When it\u2019s live, it\u2019s StreamPlus. Le dirette su Haivision StreamHub, dal telefono.",
   "lang": "it",
   "start_url": "/",
   "scope": "/",

@@ -40,6 +40,18 @@ export const agentsKey = (orgId: string) => ["live", orgId, "agents"] as const;
 const AGENT_COLUMNS =
   "id, streamhub_id, last_seen_at, last_poll_at, hub_status, hub_last_error, status";
 
+/** Open Realtime channels by organization, shared by every `useLiveBoard` on screen. */
+const liveChannels = new Map<string, { users: number; stop: () => void }>();
+
+function releaseLiveChannel(orgId: string) {
+  const entry = liveChannels.get(orgId);
+  if (!entry) return;
+  entry.users -= 1;
+  if (entry.users > 0) return;
+  entry.stop();
+  liveChannels.delete(orgId);
+}
+
 function upsert<T extends { id: string }>(rows: T[], row: T): T[] {
   const index = rows.findIndex((item) => item.id === row.id);
   if (index === -1) return [...rows, row];
@@ -112,6 +124,13 @@ export function useLiveBoard(orgId: string) {
       );
     };
 
+    // The frame (living logo) and the section on screen read the same organization: one channel.
+    const shared = liveChannels.get(orgId);
+    if (shared) {
+      shared.users += 1;
+      return () => releaseLiveChannel(orgId);
+    }
+
     let subscribedOnce = false;
     const channel = supabase
       .channel(`live-${orgId}-${Math.random().toString(36).slice(2)}`)
@@ -128,9 +147,8 @@ export function useLiveBoard(orgId: string) {
         }
         subscribedOnce = true;
       });
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+    liveChannels.set(orgId, { users: 1, stop: () => void supabase.removeChannel(channel) });
+    return () => releaseLiveChannel(orgId);
   }, [orgId, queryClient]);
 
   return { board, agents };

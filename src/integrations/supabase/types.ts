@@ -77,13 +77,17 @@ export type Database = {
           finished_at: string | null
           id: string
           input_id: string | null
+          input_label: string | null
           org_id: string
+          output_label: string | null
           params: NonNullable<Json>
+          replaced_input_label: string | null
           requested_by: string | null
           result: Json | null
           started_at: string | null
           status: Database["public"]["Enums"]["command_status"]
-          streamhub_id: string
+          streamhub_id: string | null
+          streamhub_label: string | null
           type: string
         }
         ComputedFields: never
@@ -94,13 +98,17 @@ export type Database = {
           finished_at?: string | null
           id?: string
           input_id?: string | null
+          input_label?: string | null
           org_id: string
+          output_label?: string | null
           params?: NonNullable<Json>
+          replaced_input_label?: string | null
           requested_by?: string | null
           result?: Json | null
           started_at?: string | null
           status?: Database["public"]["Enums"]["command_status"]
-          streamhub_id: string
+          streamhub_id?: string | null
+          streamhub_label?: string | null
           type: string
         }
         Update: {
@@ -110,13 +118,17 @@ export type Database = {
           finished_at?: string | null
           id?: string
           input_id?: string | null
+          input_label?: string | null
           org_id?: string
+          output_label?: string | null
           params?: NonNullable<Json>
+          replaced_input_label?: string | null
           requested_by?: string | null
           result?: Json | null
           started_at?: string | null
           status?: Database["public"]["Enums"]["command_status"]
-          streamhub_id?: string
+          streamhub_id?: string | null
+          streamhub_label?: string | null
           type?: string
         }
         Relationships: [
@@ -711,14 +723,13 @@ export type Database = {
           error: string
           id: string
           input_id: string
-          input_name: string
-          input_slot: number
-          output_kind: Database["public"]["Enums"]["output_kind"]
-          output_name: string
+          input_label: string
+          output_label: string
           params: Json
           phase: string
+          replaced_input_label: string
           requested_by: string
-          streamhub_name: string
+          streamhub_label: string
           type: string
           user_email: string
           user_name: string

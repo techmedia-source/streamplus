@@ -9,15 +9,16 @@ export const COMMAND_TTL_MS = 15_000;
 export type CommandStatus = "queued" | "running" | "done" | "failed" | "expired" | "rejected";
 
 /**
- * What the person sees of a command. A command still queued or running after its expiry is shown
- * as expired even before the Agent or the database says so.
+ * What the person sees of a command. Only a command still queued after its expiry reads as
+ * expired; once the Agent wrote a state (running, done, failed, rejected), that state is shown.
  */
 export function commandPhase(
   command: { status: CommandStatus; expires_at: string },
   now: number,
 ): CommandStatus {
-  const waiting = command.status === "queued" || command.status === "running";
-  return waiting && now > new Date(command.expires_at).getTime() ? "expired" : command.status;
+  return command.status === "queued" && now > new Date(command.expires_at).getTime()
+    ? "expired"
+    : command.status;
 }
 
 export function isCommandPending(phase: CommandStatus): boolean {

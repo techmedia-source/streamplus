@@ -58,8 +58,8 @@ describe("Command state", () => {
     expect(COMMAND_TTL_MS).toBe(15_000);
     expect(commandPhase(command("queued"), sentAt + 15_000)).toBe("queued");
     expect(commandPhase(command("queued"), sentAt + 15_001)).toBe("expired");
-    expect(commandPhase(command("running"), sentAt + 15_001)).toBe("expired");
-    // An outcome that arrived stays what it is.
+    // What the Agent wrote stays what it is, a command it is still running included.
+    expect(commandPhase(command("running"), sentAt + 15_001)).toBe("running");
     expect(commandPhase(command("done"), sentAt + 60_000)).toBe("done");
     expect(commandPhase(command("failed"), sentAt + 60_000)).toBe("failed");
   });

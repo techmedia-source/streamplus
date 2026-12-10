@@ -1,3 +1,4 @@
+export { BRAND_PAYOFF, BrandLogo, BrandMark, type BrandLogoProps, type BrandMarkProps } from "./brand";
 export { CommandToast, type CommandState, type CommandToastProps } from "./command-toast";
 export { ConfirmSheet, ConfirmSheetBody, type ConfirmDetail } from "./confirm-sheet";
 export { FreshnessIndicator } from "./freshness-indicator";

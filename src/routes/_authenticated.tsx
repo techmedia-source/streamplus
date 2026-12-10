@@ -62,7 +62,11 @@ function AuthenticatedLayout() {
 
   return (
     <AccessProvider state={access.data} email={userEmail}>
-      <AppShell headerEnd={<OrgSwitcher />} role={access.data.current?.role}>
+      <AppShell
+        headerEnd={<OrgSwitcher />}
+        role={access.data.current?.role}
+        orgId={access.data.current?.orgId}
+      >
         <Outlet />
       </AppShell>
     </AccessProvider>

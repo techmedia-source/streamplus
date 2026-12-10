@@ -2,11 +2,14 @@ import { Link } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
+import { BrandLogo, BrandMark } from "@/components/streamplus/brand";
 import { useI18n } from "@/i18n";
+import { BRAND_DEFAULT, brandLabelKey } from "@/lib/brand";
 import type { OrgRole } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 import { DetailPanelContext } from "./detail-panel";
+import { LiveBrandWatcher } from "./live-brand";
 import { navItemsFor } from "./nav-items";
 
 /**
@@ -17,10 +20,13 @@ export function AppShell({
   children,
   headerEnd,
   role,
+  orgId,
 }: {
   children: ReactNode;
   /** Role in the organization in use: sections it may not open are left out of the navigation. */
   role?: OrgRole | undefined;
+  /** Organization in use: the logo follows the state of its live feeds. */
+  orgId?: string | undefined;
   /** Shown at the end of the top bar: the organization in use. */
   headerEnd?: ReactNode;
 }) {
@@ -33,15 +39,24 @@ export function AppShell({
   }, []);
   const slot = useMemo(() => ({ container, retain }), [container, retain]);
   const items = navItemsFor(role);
+  const [brand, setBrand] = useState(BRAND_DEFAULT);
+  const brandKey = brandLabelKey(brand);
+  const brandLabel = brandKey ? t(brandKey) : undefined;
 
   return (
     <DetailPanelContext.Provider value={slot}>
+    {orgId ? <LiveBrandWatcher key={orgId} orgId={orgId} onChange={setBrand} /> : null}
     <div className="flex min-h-dvh bg-bg text-text">
       <nav
         aria-label={t("nav.aria")}
         className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 border-r border-line bg-surface p-3 lg:flex"
       >
-        <p className="px-3 pt-2 pb-4 text-lg font-semibold">StreamPlus</p>
+        <div className="grid gap-2 px-3 pt-3 pb-5">
+          <BrandLogo dot={brand.dot} degraded={brand.degraded} label={brandLabel} className="w-40" />
+          {brandLabel ? (
+            <p data-brand-state className="text-xs text-text-muted">{brandLabel}</p>
+          ) : null}
+        </div>
         {items.map(({ to, label, icon: Icon }) => (
           <Link
             key={to}
@@ -56,7 +71,13 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex min-h-14 items-center gap-3 border-b border-line bg-surface px-4 pt-[env(safe-area-inset-top)]">
-          <p className="text-base font-semibold lg:hidden">StreamPlus</p>
+          <BrandMark
+            tile
+            dot={brand.dot}
+            degraded={brand.degraded}
+            label={brandLabel ? `StreamPlus · ${brandLabel}` : "StreamPlus"}
+            className="size-9 lg:hidden"
+          />
           <p className="hidden text-sm text-text-muted lg:block">{t("app.tagline")}</p>
           {headerEnd ? <div className="ml-auto flex min-w-0 items-center">{headerEnd}</div> : null}
         </header>

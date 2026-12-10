@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import {
   AgentBanner,
   AgentSetupNotice,
+  BrandLogo,
+  BrandMark,
   CommandButton,
   CommandLogList,
   CommandStatusRow,
@@ -41,6 +43,7 @@ import {
 } from "@/components/streamplus";
 import { EMPTY_INPUT_STATE, type InputState } from "@/contracts/agent-contract";
 import { useI18n } from "@/i18n";
+import { brandLabelKey } from "@/lib/brand";
 import { useNow } from "@/lib/freshness";
 import { STAGE_ORDER } from "@/lib/inputs";
 import { DEFAULT_QUALITY_THRESHOLDS } from "@/lib/quality";
@@ -120,7 +123,7 @@ const matrixCell = (row: MatrixRow, output: MatrixOutput): RouteCell =>
   matrixCells[`${row.id}:${output.id}`] ?? "available";
 
 const logEntries: LogEntry[] = [
-  { id: "1", time: "10/12/2026, 20:41:07", user: "Rita Regia", input: "Piazza Duomo", command: "Manda su uscita SDI", params: "→ SDI 1 (SDI)", phase: "done", error: null, duration: "820 ms" },
+  { id: "1", time: "10/12/2026, 20:41:07", user: "Rita Regia", input: "Piazza Duomo", command: "Manda su uscita SDI", params: "→ SDI 1 (SDI) · sostituisce Studio mobile", phase: "done", error: null, duration: "820 ms" },
   { id: "2", time: "10/12/2026, 20:39:52", user: "Otto Operatore", input: "Inviata Senato", command: "Avvia diretta", params: null, phase: "failed", error: "StreamHub did not answer", duration: "1,4 s" },
   { id: "3", time: "10/12/2026, 20:38:10", user: "Utente senza nome", input: "IN 5", command: "Latenza", params: "1.200 ms", phase: "expired", error: null, duration: null },
   { id: "4", time: "10/12/2026, 20:37:44", user: "Olga Owner", input: "Studio mobile", command: "Ferma diretta", params: null, phase: "running", error: null, duration: null },
@@ -1064,6 +1067,34 @@ export function CatalogPage() {
               cell={matrixCell}
               onPick={() => undefined}
             />
+          </div>
+        </Showcase>
+
+        <Showcase title="BrandLogo · BrandMark" description={t("catalog.brand.desc")}>
+          <div className="grid gap-6">
+            <BrandLogo payoff className="w-80 max-w-full" />
+            <BrandLogo className="w-40" />
+            <ul className="flex flex-wrap gap-6">
+              {(
+                [
+                  { dot: "brand", degraded: false },
+                  { dot: "ready", degraded: false },
+                  { dot: "onair", degraded: false },
+                  { dot: "onair", degraded: true },
+                  { dot: "ready", degraded: true },
+                  { dot: "stale", degraded: false },
+                ] as const
+              ).map((state) => {
+                const key = brandLabelKey(state);
+                return (
+                  <li key={`${state.dot}-${state.degraded}`} className="grid justify-items-center gap-2">
+                    <BrandMark tile {...state} className="size-16" />
+                    <span className="text-xs text-text-muted">{key ? t(key) : "StreamPlus"}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <BrandMark className="size-12" />
           </div>
         </Showcase>
 
