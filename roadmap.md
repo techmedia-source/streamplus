@@ -50,3 +50,11 @@ Fatto (10 dicembre 2026, sera): logo vivo con regola unica in ordine di prioritÃ
 - [ ] Regole di allarme: oggi si accendono e spengono; soglia, durata, fascia oraria e destinatari esistono nel database ma non hanno ancora una schermata di modifica.
 - [ ] Simulatore: nessun guasto per "uscita in errore"; la prova dei nuovi guasti richiede l'account vero.
 - [ ] Conferme dell'utente: "Comando senza risposta" come sesta regola di default; esito in ritardo accettato una sola volta; "Ci penso io" non annullabile e sposta l'allarme nello storico; logo vivo grigio appena uno StreamHub ha dati fermi; Agent offline segnalato dopo 60 s.
+
+## In attesa di "procedi" (10/12/2026, 22:30 ora italiana)
+- [ ] Togliere /api/public/dispatch-alerts: nessun indirizzo accetta la service role key e l'Agent non la conosce mai. L'Agent scrive in agent_events con il suo token; un trigger apre l'allarme.
+- [ ] Invio push: Edge Function send-push caricata dall'utente su Supabase (file consegnato in Files), chiamata da un Database Webhook su alerts (insert) con x-webhook-secret. Attende deploy, segreti e webhook dall'utente, poi la chiave pubblica VAPID per l'app.
+- [ ] Logo vivo: grigio solo se tutti gli StreamHub hanno dati fermi; altrimenti stato calcolato su quelli attivi.
+- [ ] "Ci penso io" lascia l'allarme aperto con acknowledged_by; si chiude quando la condizione rientra o a mano (owner, admin, regia).
+- [ ] File in previews/{org_id}/ rimossi alla cancellazione dell'organizzazione (secondo webhook su organizations delete â†’ send-push).
+- [ ] VAPID: coppia standard generata dall'utente, privata nei segreti di Supabase; rimuovere VAPID_KEY_SEED.
