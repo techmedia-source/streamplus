@@ -47,23 +47,51 @@ export interface AlertRow {
   resolved_at: string | null;
   /** Who closed it by hand; empty when the condition ended by itself. */
   resolved_by_name: string | null;
+  /** Silenced by hand while the condition lasts: no notifications, no new alert for it. */
+  silenced_at: string | null;
+  silenced_by_name: string | null;
+  /** The note written by whoever silenced or closed it. */
+  close_note: string | null;
 }
 
 /**
- * "Ci penso io" does not close an alert: it stays open, with the name of who took it, until the
- * condition ends or someone closes it by hand. Only then it is history.
+ * "Ci penso io" does not close an alert: it stays open, with the name of who took it. A
+ * condition that lasts can be silenced by hand, with a note: it stays so until the condition
+ * ends, then closes by itself. Only a closed alert is history.
  */
-export type AlertStatus = "open" | "taken" | "resolved";
+export type AlertStatus = "open" | "taken" | "silenced" | "resolved";
 
-export function alertStatus(alert: Pick<AlertRow, "acknowledged_at" | "resolved_at">): AlertStatus {
+export function alertStatus(
+  alert: Pick<AlertRow, "acknowledged_at" | "resolved_at" | "silenced_at">,
+): AlertStatus {
   if (alert.resolved_at) return "resolved";
+  if (alert.silenced_at) return "silenced";
   return alert.acknowledged_at ? "taken" : "open";
 }
 
 /** Events that are a moment, not a condition: nothing ends them, they are closed by hand. */
 export const MANUAL_CLOSE_EVENTS: readonly AlertEvent[] = ["live.dropped", "command.no_response"];
 
-/** Who closes an alert by hand. Mirror of the database function `close_alert`. */
+/**
+ * What closing by hand does. Mirror of the database function `close_alert`: a momentary event
+ * is closed at once, anything else is silenced until its condition ends.
+ */
+export type AlertCloseKind = "close" | "silence";
+
+export function alertCloseKind(event: string): AlertCloseKind {
+  return (MANUAL_CLOSE_EVENTS as readonly string[]).includes(event) ? "close" : "silence";
+}
+
+/** The note of who silences or closes by hand is required. */
+export const ALERT_NOTE_MIN = 3;
+export const ALERT_NOTE_MAX = 500;
+
+export function isAlertNoteValid(note: string): boolean {
+  const length = note.trim().length;
+  return length >= ALERT_NOTE_MIN && length <= ALERT_NOTE_MAX;
+}
+
+/** Who silences or closes an alert by hand. Mirror of the database function `close_alert`. */
 export function canCloseAlert(role: OrgRole | undefined): boolean {
   return role === "owner" || role === "admin" || role === "regia";
 }
@@ -73,15 +101,20 @@ const newestFirst = (a: AlertRow, b: AlertRow) =>
 
 /**
  * Open alerts on top: those nobody took first, then the taken ones, each newest first.
- * Then the most recent closed ones.
+ * Then the silenced ones, then the most recent closed ones.
  */
-export function splitAlerts(rows: readonly AlertRow[]): { open: AlertRow[]; history: AlertRow[] } {
+export function splitAlerts(rows: readonly AlertRow[]): {
+  open: AlertRow[];
+  silenced: AlertRow[];
+  history: AlertRow[];
+} {
   const sorted = [...rows].sort(newestFirst);
   return {
     open: [
       ...sorted.filter((row) => alertStatus(row) === "open"),
       ...sorted.filter((row) => alertStatus(row) === "taken"),
     ],
+    silenced: sorted.filter((row) => alertStatus(row) === "silenced"),
     history: sorted.filter((row) => alertStatus(row) === "resolved").slice(0, ALERT_HISTORY_LIMIT),
   };
 }

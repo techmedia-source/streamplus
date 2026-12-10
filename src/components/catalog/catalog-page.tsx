@@ -6,6 +6,7 @@ import {
   AgentBanner,
   AgentSetupNotice,
   AlertCard,
+  AlertNoteSheetBody,
   BrandLogo,
   BrandMark,
   CommandButton,
@@ -1117,6 +1118,7 @@ export function CatalogPage() {
               status="open"
               onTake={() => {}}
               onClose={() => {}}
+              closeKind="silence"
             />
             <AlertCard
               title={t("alert.event.liveDropped")}
@@ -1145,6 +1147,16 @@ export function CatalogPage() {
               takenAt="10/12, 20:21:02"
             />
             <AlertCard
+              title={t("alert.event.agentOffline")}
+              subject="StreamHub Torino"
+              detail={t("alert.detail.silent", { seconds: "184" })}
+              openedAt="10/12, 20:16:20"
+              status="silenced"
+              silencedBy="Rita Regia"
+              silencedAt="10/12, 20:18:02"
+              note="Manutenzione programmata fino alle 21."
+            />
+            <AlertCard
               title={t("alert.event.unitDisconnected")}
               subject="IN 5 · StreamHub Milano"
               openedAt="10/12, 20:12:00"
@@ -1160,6 +1172,27 @@ export function CatalogPage() {
               takenAt="10/12, 19:59:05"
               resolvedAt="10/12, 20:03:11"
               closedBy="Rita Regia"
+              note="Rientrata in studio, diretta chiusa dalla redazione."
+            />
+          </div>
+        </Showcase>
+
+        <Showcase title="AlertNoteSheet" description={t("catalog.alertNote.desc")}>
+          <div className="grid gap-4 md:grid-cols-2">
+            <AlertNoteSheetBody
+              kind="silence"
+              subject={`${t("alert.event.unitDisconnected")} · IN 5 · StreamHub Milano`}
+              onConfirm={() => {}}
+              onCancel={() => {}}
+              className="rounded-card border border-line bg-surface"
+            />
+            <AlertNoteSheetBody
+              kind="close"
+              subject={`${t("alert.event.liveDropped")} · Inviata Senato · StreamHub Roma`}
+              pending
+              onConfirm={() => {}}
+              onCancel={() => {}}
+              className="rounded-card border border-line bg-surface"
             />
           </div>
         </Showcase>

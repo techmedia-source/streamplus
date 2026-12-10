@@ -226,6 +226,7 @@ export type Database = {
           acknowledged_at: string | null
           acknowledged_by: string | null
           acknowledged_by_name: string | null
+          close_note: string | null
           event: string
           id: string
           input_id: string | null
@@ -243,6 +244,9 @@ export type Database = {
           resolved_by: string | null
           resolved_by_name: string | null
           rule_id: string | null
+          silenced_at: string | null
+          silenced_by: string | null
+          silenced_by_name: string | null
           streamhub_id: string | null
           streamhub_label: string | null
           subject_key: string
@@ -252,6 +256,7 @@ export type Database = {
           acknowledged_at?: string | null
           acknowledged_by?: string | null
           acknowledged_by_name?: string | null
+          close_note?: string | null
           event: string
           id?: string
           input_id?: string | null
@@ -269,6 +274,9 @@ export type Database = {
           resolved_by?: string | null
           resolved_by_name?: string | null
           rule_id?: string | null
+          silenced_at?: string | null
+          silenced_by?: string | null
+          silenced_by_name?: string | null
           streamhub_id?: string | null
           streamhub_label?: string | null
           subject_key: string
@@ -277,6 +285,7 @@ export type Database = {
           acknowledged_at?: string | null
           acknowledged_by?: string | null
           acknowledged_by_name?: string | null
+          close_note?: string | null
           event?: string
           id?: string
           input_id?: string | null
@@ -294,6 +303,9 @@ export type Database = {
           resolved_by?: string | null
           resolved_by_name?: string | null
           rule_id?: string | null
+          silenced_at?: string | null
+          silenced_by?: string | null
+          silenced_by_name?: string | null
           streamhub_id?: string | null
           streamhub_label?: string | null
           subject_key?: string
@@ -1042,7 +1054,7 @@ export type Database = {
           subscription_id: string
         }[]
       }
-      close_alert: { Args: { _id: string }; Returns: undefined }
+      close_alert: { Args: { _id: string; _note: string }; Returns: string }
       command_read_scope: { Args: { _org: string }; Returns: string }
       create_invitation: {
         Args: {

@@ -5,7 +5,9 @@ import {
   alertBadge,
   alertNumbers,
   alertReaches,
+  alertCloseKind,
   alertStatus,
+  isAlertNoteValid,
   canCloseAlert,
   untakenAlertCount,
   alertTitleKey,
@@ -29,6 +31,9 @@ const alert = (id: string, opened: string, extra: Partial<AlertRow> = {}): Alert
   acknowledged_by_name: null,
   acknowledged_at: null,
   resolved_by_name: null,
+  silenced_at: null,
+  silenced_by_name: null,
+  close_note: null,
   resolved_at: null,
   ...extra,
 });
@@ -48,12 +53,46 @@ describe("alerts", () => {
   });
 
   it("keeps an alert open after \"Ci penso io\": only the end of the condition or a hand closes it", () => {
-    expect(alertStatus({ acknowledged_at: null, resolved_at: null })).toBe("open");
-    expect(alertStatus({ acknowledged_at: "2026-12-10T10:00:00Z", resolved_at: null })).toBe("taken");
-    expect(alertStatus({ acknowledged_at: null, resolved_at: "2026-12-10T10:00:00Z" })).toBe("resolved");
-    expect(
-      alertStatus({ acknowledged_at: "2026-12-10T10:00:00Z", resolved_at: "2026-12-10T10:05:00Z" }),
-    ).toBe("resolved");
+    const at = "2026-12-10T10:00:00Z";
+    expect(alertStatus({ acknowledged_at: null, resolved_at: null, silenced_at: null })).toBe("open");
+    expect(alertStatus({ acknowledged_at: at, resolved_at: null, silenced_at: null })).toBe("taken");
+    expect(alertStatus({ acknowledged_at: null, resolved_at: at, silenced_at: null })).toBe("resolved");
+    expect(alertStatus({ acknowledged_at: at, resolved_at: at, silenced_at: null })).toBe("resolved");
+  });
+
+  it("keeps a silenced alert out of the open ones until its condition ends", () => {
+    const at = "2026-12-10T10:00:00Z";
+    expect(alertStatus({ acknowledged_at: null, resolved_at: null, silenced_at: at })).toBe("silenced");
+    expect(alertStatus({ acknowledged_at: at, resolved_at: null, silenced_at: at })).toBe("silenced");
+    // The condition ended: it closed by itself.
+    expect(alertStatus({ acknowledged_at: null, resolved_at: at, silenced_at: at })).toBe("resolved");
+    const rows = [
+      alert("a", "2026-12-10T10:00:00Z"),
+      alert("s", "2026-12-10T10:01:00Z", { silenced_at: at }),
+      alert("d", "2026-12-10T09:00:00Z", { silenced_at: at, resolved_at: at }),
+    ];
+    const { open, silenced, history } = splitAlerts(rows);
+    expect(open.map((row) => row.id)).toEqual(["a"]);
+    expect(silenced.map((row) => row.id)).toEqual(["s"]);
+    expect(history.map((row) => row.id)).toEqual(["d"]);
+    expect(untakenAlertCount(rows)).toBe(1);
+  });
+
+  it("silences a condition that lasts and closes a momentary event", () => {
+    expect(alertCloseKind("unit.disconnected")).toBe("silence");
+    expect(alertCloseKind("loss.high")).toBe("silence");
+    expect(alertCloseKind("output.error")).toBe("silence");
+    expect(alertCloseKind("agent.offline")).toBe("silence");
+    expect(alertCloseKind("live.dropped")).toBe("close");
+    expect(alertCloseKind("command.no_response")).toBe("close");
+  });
+
+  it("requires a note of 3 to 500 characters to silence or close by hand", () => {
+    expect(isAlertNoteValid("")).toBe(false);
+    expect(isAlertNoteValid("  ab  ")).toBe(false);
+    expect(isAlertNoteValid("abc")).toBe(true);
+    expect(isAlertNoteValid("x".repeat(500))).toBe(true);
+    expect(isAlertNoteValid("x".repeat(501))).toBe(false);
   });
 
   it("lists open alerts on top, those nobody took first, and only closed ones in the history", () => {

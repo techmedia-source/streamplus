@@ -35,3 +35,9 @@ export {
   type RoutingMatrixProps,
 } from "./routing-matrix";
 export { AlertCard, type AlertCardProps } from "./alert-card";
+export {
+  AlertNoteSheet,
+  AlertNoteSheetBody,
+  type AlertNoteSheetBodyProps,
+  type AlertNoteSheetProps,
+} from "./alert-note-sheet";

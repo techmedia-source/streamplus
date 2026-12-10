@@ -1,7 +1,7 @@
-import { CircleCheck, Hand, LoaderCircle, TriangleAlert, UserCheck, X } from "lucide-react";
+import { BellOff, CircleCheck, Hand, LoaderCircle, TriangleAlert, UserCheck, X } from "lucide-react";
 
 import { useI18n } from "@/i18n";
-import type { AlertStatus } from "@/lib/alerts";
+import type { AlertCloseKind, AlertStatus } from "@/lib/alerts";
 import { cn } from "@/lib/utils";
 
 export interface AlertCardProps {
@@ -23,21 +23,29 @@ export interface AlertCardProps {
   /** Missing when the alert is closed, already taken, or the person may not take it. */
   onTake?: (() => void) | undefined;
   pending?: boolean | undefined;
-  /** Closing by hand; missing when the alert is closed or the role may not close it. */
+  /** Who silenced it, and when. */
+  silencedBy?: string | null | undefined;
+  silencedAt?: string | null | undefined;
+  /** The note of who silenced or closed it by hand. */
+  note?: string | null | undefined;
+  /** Silencing or closing by hand; missing when the alert is closed, silenced or the role may not. */
   onClose?: (() => void) | undefined;
-  closing?: boolean | undefined;
+  /** `silence` for a condition that lasts, `close` for a momentary event. */
+  closeKind?: AlertCloseKind | undefined;
   className?: string | undefined;
 }
 
 const STATUS = {
   open: { icon: TriangleAlert, label: "alert.status.open", tone: "text-error", border: "border-error" },
   taken: { icon: UserCheck, label: "alert.status.taken", tone: "text-info", border: "border-line-strong" },
+  silenced: { icon: BellOff, label: "alert.status.silenced", tone: "text-text-muted", border: "border-line" },
   resolved: { icon: CircleCheck, label: "alert.status.resolved", tone: "text-ready", border: "border-line" },
 } as const;
 
 /**
- * One alert. "Ci penso io" leaves it open with the name of who took it; it closes when the
- * condition ends or by hand. The state is always icon and words.
+ * One alert. "Ci penso io" leaves it open with the name of who took it. By hand, with a note, a
+ * condition is silenced until it ends and a momentary event is closed. The state is always icon
+ * and words.
  */
 export function AlertCard({
   title,
@@ -51,15 +59,19 @@ export function AlertCard({
   closedBy,
   onTake,
   pending = false,
+  silencedBy,
+  silencedAt,
+  note,
   onClose,
-  closing = false,
+  closeKind = "close",
   className,
 }: AlertCardProps) {
   const { t } = useI18n();
   const { icon: Icon, label, tone, border } = STATUS[status];
   const closedByHand = status === "resolved" && Boolean(closedBy);
   const canTake = status === "open" && Boolean(onTake);
-  const canClose = status !== "resolved" && Boolean(onClose);
+  const canClose = (status === "open" || status === "taken") && Boolean(onClose);
+  const CloseIcon = closeKind === "silence" ? BellOff : X;
   return (
     <article
       data-alert={status}
@@ -80,6 +92,9 @@ export function AlertCard({
         <p className="text-xs text-text-muted tabular-nums">
           {t("alert.openedAt", { time: openedAt })}
           {takenAt ? ` · ${t("alert.takenBy", { name: takenBy || t("log.user.unnamed"), time: takenAt })}` : null}
+          {silencedAt
+            ? ` · ${t("alert.silencedBy", { name: silencedBy || t("log.user.unnamed"), time: silencedAt })}`
+            : null}
           {resolvedAt
             ? ` · ${
                 closedByHand
@@ -88,6 +103,12 @@ export function AlertCard({
               }`
             : null}
         </p>
+        {note ? (
+          <p className="text-sm break-words">
+            <span className="text-text-muted">{t("alert.note.label")}: </span>
+            {note}
+          </p>
+        ) : null}
       </div>
       {canTake || canClose ? (
         <div className="flex flex-wrap gap-2">
@@ -111,16 +132,10 @@ export function AlertCard({
             <button
               type="button"
               onClick={onClose}
-              disabled={closing}
-              aria-busy={closing}
-              className="focus-ring inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-button border border-line-strong bg-surface px-4 text-base font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+              className="focus-ring inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-button border border-line-strong bg-surface px-4 text-base font-semibold"
             >
-              {closing ? (
-                <LoaderCircle aria-hidden="true" className="size-5 motion-safe:animate-spin" />
-              ) : (
-                <X aria-hidden="true" className="size-5" />
-              )}
-              {t("alert.close")}
+              <CloseIcon aria-hidden="true" className="size-5" />
+              {t(closeKind === "silence" ? "alert.silence" : "alert.close")}
             </button>
           ) : null}
         </div>

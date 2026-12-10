@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ALERT_HISTORY_LIMIT, type AlertRow } from "./alerts";
 
 const COLUMNS =
-  "id, org_id, event, input_id, streamhub_id, input_label, streamhub_label, payload, opened_at, acknowledged_by, acknowledged_by_name, acknowledged_at, resolved_at, resolved_by_name";
+  "id, org_id, event, input_id, streamhub_id, input_label, streamhub_label, payload, opened_at, acknowledged_by, acknowledged_by_name, acknowledged_at, resolved_at, resolved_by_name, silenced_at, silenced_by_name, close_note";
 
 export const alertsKey = (orgId: string) => ["alerts", orgId] as const;
 
@@ -85,12 +85,15 @@ export function useAcknowledgeAlert(orgId: string) {
   });
 }
 
-/** Closing by hand: owner, admin and regia; the database refuses everyone else and keeps their name. */
+/**
+ * Silencing or closing by hand, with a note: owner, admin and regia; the database decides which
+ * of the two it is, refuses everyone else and keeps the name.
+ */
 export function useCloseAlert(orgId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (alertId: string) => {
-      const { error } = await supabase.rpc("close_alert", { _id: alertId });
+    mutationFn: async ({ alertId, note }: { alertId: string; note: string }) => {
+      const { error } = await supabase.rpc("close_alert", { _id: alertId, _note: note });
       if (error) throw error;
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: alertsKey(orgId) }),

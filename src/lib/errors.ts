@@ -26,6 +26,8 @@ const KNOWN: Record<string, MessageKey> = {
   org_not_suspended: "err.generic",
   alert_already_taken: "err.alertTaken",
   alert_already_closed: "err.alertClosed",
+  alert_already_silenced: "err.alertSilenced",
+  alert_note_required: "err.alertNote",
   invalid_subscription: "err.generic",
   push_denied: "push.err.denied",
   push_not_configured: "push.err.notConfigured",

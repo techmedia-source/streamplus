@@ -1,12 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { BellOff, BellRing } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { useAccess } from "@/components/account/access-context";
 import { FormError } from "@/components/account/fields";
-import { AlertCard } from "@/components/streamplus";
+import { AlertCard, AlertNoteSheet } from "@/components/streamplus";
 import { useI18n } from "@/i18n";
 import {
+  alertCloseKind,
   alertNumbers,
   alertStatus,
   alertTitleKey,
@@ -32,7 +34,9 @@ function Alarms({ orgId, role }: { orgId: string; role: OrgRole | undefined }) {
   const take = useAcknowledgeAlert(orgId);
   const close = useCloseAlert(orgId);
   const mayClose = canCloseAlert(role);
-  const { open, history } = splitAlerts(alerts.data ?? []);
+  const { open, silenced, history } = splitAlerts(alerts.data ?? []);
+  const [closingId, setClosingId] = useState<string | null>(null);
+  const closingAlert = (alerts.data ?? []).find((row) => row.id === closingId) ?? null;
 
   const number = (value: number, digits = 0) =>
     new Intl.NumberFormat(localeTag, { maximumFractionDigits: digits }).format(value);
@@ -81,12 +85,11 @@ function Alarms({ orgId, role }: { orgId: string; role: OrgRole | undefined }) {
         onTake={() =>
           take.mutate(alert.id, { onError: (error) => toast.error(t(errorKey(error))) })
         }
-        closing={close.isPending && close.variables === alert.id}
-        onClose={
-          mayClose
-            ? () => close.mutate(alert.id, { onError: (error) => toast.error(t(errorKey(error))) })
-            : undefined
-        }
+        silencedBy={alert.silenced_by_name}
+        silencedAt={time(alert.silenced_at)}
+        note={alert.close_note}
+        closeKind={alertCloseKind(alert.event)}
+        onClose={mayClose ? () => setClosingId(alert.id) : undefined}
       />
     </li>
   );
@@ -126,6 +129,18 @@ function Alarms({ orgId, role }: { orgId: string; role: OrgRole | undefined }) {
             )}
           </section>
 
+          {silenced.length > 0 ? (
+            <section aria-labelledby="alerts-silenced" className="grid gap-3">
+              <div className="grid gap-1">
+                <h2 id="alerts-silenced" className="text-base font-semibold tabular-nums">
+                  {t("alert.silenced.title", { count: number(silenced.length) })}
+                </h2>
+                <p className="text-sm text-text-muted">{t("alert.silenced.body")}</p>
+              </div>
+              <ul className="grid gap-2">{silenced.map(card)}</ul>
+            </section>
+          ) : null}
+
           <section aria-labelledby="alerts-history" className="grid gap-3">
             <h2 id="alerts-history" className="text-base font-semibold">
               {t("alert.history.title")}
@@ -138,6 +153,30 @@ function Alarms({ orgId, role }: { orgId: string; role: OrgRole | undefined }) {
           </section>
         </>
       )}
+
+      {closingAlert ? (
+        <AlertNoteSheet
+          key={closingAlert.id}
+          open
+          onOpenChange={(next) => {
+            if (!next) setClosingId(null);
+          }}
+          kind={alertCloseKind(closingAlert.event)}
+          subject={[t(alertTitleKey(closingAlert.event)), closingAlert.input_label, closingAlert.streamhub_label]
+            .filter(Boolean)
+            .join(" · ")}
+          pending={close.isPending}
+          onConfirm={(note) =>
+            close.mutate(
+              { alertId: closingAlert.id, note },
+              {
+                onSuccess: () => setClosingId(null),
+                onError: (error) => toast.error(t(errorKey(error))),
+              },
+            )
+          }
+        />
+      ) : null}
     </div>
   );
 }
