@@ -14,6 +14,252 @@ export type Database = {
   }
   public: {
     Tables: {
+      agents: {
+        Row: {
+          id: string
+          last_seen_at: string | null
+          org_id: string
+          status: string
+          streamhub_id: string
+          token_hash: string
+          version: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          last_seen_at?: string | null
+          org_id: string
+          status?: string
+          streamhub_id: string
+          token_hash: string
+          version?: string | null
+        }
+        Update: {
+          id?: string
+          last_seen_at?: string | null
+          org_id?: string
+          status?: string
+          streamhub_id?: string
+          token_hash?: string
+          version?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agents_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agents_streamhub_id_fkey"
+            columns: ["streamhub_id"]
+            isOneToOne: false
+            referencedRelation: "streamhubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commands: {
+        Row: {
+          created_at: string
+          error: string | null
+          expires_at: string
+          finished_at: string | null
+          id: string
+          input_id: string | null
+          org_id: string
+          params: NonNullable<Json>
+          requested_by: string | null
+          result: Json | null
+          started_at: string | null
+          status: Database["public"]["Enums"]["command_status"]
+          streamhub_id: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          error?: string | null
+          expires_at?: string
+          finished_at?: string | null
+          id?: string
+          input_id?: string | null
+          org_id: string
+          params?: NonNullable<Json>
+          requested_by?: string | null
+          result?: Json | null
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["command_status"]
+          streamhub_id: string
+          type: string
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          expires_at?: string
+          finished_at?: string | null
+          id?: string
+          input_id?: string | null
+          org_id?: string
+          params?: NonNullable<Json>
+          requested_by?: string | null
+          result?: Json | null
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["command_status"]
+          streamhub_id?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commands_input_id_fkey"
+            columns: ["input_id"]
+            isOneToOne: false
+            referencedRelation: "inputs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commands_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commands_streamhub_id_fkey"
+            columns: ["streamhub_id"]
+            isOneToOne: false
+            referencedRelation: "streamhubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      input_assignments: {
+        Row: {
+          input_id: string
+          org_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          input_id: string
+          org_id: string
+          user_id: string
+        }
+        Update: {
+          input_id?: string
+          org_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "input_assignments_input_id_fkey"
+            columns: ["input_id"]
+            isOneToOne: false
+            referencedRelation: "inputs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "input_assignments_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "input_assignments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inputs: {
+        Row: {
+          channel_status: number
+          connection_status: number
+          custom_name: string | null
+          display_name: string | null
+          firmware: string | null
+          hardware_id: string | null
+          hub_index: number
+          id: string
+          lat: number | null
+          lon: number | null
+          message: string | null
+          mission_id: string | null
+          org_id: string
+          product: string | null
+          quality: Database["public"]["Enums"]["input_quality"] | null
+          recorder_status: number
+          state: NonNullable<Json>
+          streamhub_id: string
+          uid: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel_status?: number
+          connection_status?: number
+          custom_name?: string | null
+          display_name?: string | null
+          firmware?: string | null
+          hardware_id?: string | null
+          hub_index: number
+          id?: string
+          lat?: number | null
+          lon?: number | null
+          message?: string | null
+          mission_id?: string | null
+          org_id: string
+          product?: string | null
+          quality?: Database["public"]["Enums"]["input_quality"] | null
+          recorder_status?: number
+          state?: NonNullable<Json>
+          streamhub_id: string
+          uid?: string | null
+          updated_at?: string
+        }
+        Update: {
+          channel_status?: number
+          connection_status?: number
+          custom_name?: string | null
+          display_name?: string | null
+          firmware?: string | null
+          hardware_id?: string | null
+          hub_index?: number
+          id?: string
+          lat?: number | null
+          lon?: number | null
+          message?: string | null
+          mission_id?: string | null
+          org_id?: string
+          product?: string | null
+          quality?: Database["public"]["Enums"]["input_quality"] | null
+          recorder_status?: number
+          state?: NonNullable<Json>
+          streamhub_id?: string
+          uid?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inputs_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inputs_streamhub_id_fkey"
+            columns: ["streamhub_id"]
+            isOneToOne: false
+            referencedRelation: "streamhubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invitations: {
         Row: {
           accepted_at: string | null
@@ -61,6 +307,42 @@ export type Database = {
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      link_samples: {
+        Row: {
+          input_id: string
+          link_name: string
+          loss_pct: number | null
+          rtt_ms: number | null
+          rx_kbps: number | null
+          ts: string
+        }
+        ComputedFields: never
+        Insert: {
+          input_id: string
+          link_name: string
+          loss_pct?: number | null
+          rtt_ms?: number | null
+          rx_kbps?: number | null
+          ts?: string
+        }
+        Update: {
+          input_id?: string
+          link_name?: string
+          loss_pct?: number | null
+          rtt_ms?: number | null
+          rx_kbps?: number | null
+          ts?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "link_samples_input_id_fkey"
+            columns: ["input_id"]
+            isOneToOne: false
+            referencedRelation: "inputs"
             referencedColumns: ["id"]
           },
         ]
@@ -133,6 +415,74 @@ export type Database = {
         }
         Relationships: []
       }
+      outputs: {
+        Row: {
+          hub_key: string
+          id: string
+          input_id: string | null
+          kind: Database["public"]["Enums"]["output_kind"]
+          lockstate: boolean
+          message: string | null
+          mode: string | null
+          name: string | null
+          org_id: string
+          status: number
+          streamhub_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          hub_key: string
+          id?: string
+          input_id?: string | null
+          kind: Database["public"]["Enums"]["output_kind"]
+          lockstate?: boolean
+          message?: string | null
+          mode?: string | null
+          name?: string | null
+          org_id: string
+          status?: number
+          streamhub_id: string
+          updated_at?: string
+        }
+        Update: {
+          hub_key?: string
+          id?: string
+          input_id?: string | null
+          kind?: Database["public"]["Enums"]["output_kind"]
+          lockstate?: boolean
+          message?: string | null
+          mode?: string | null
+          name?: string | null
+          org_id?: string
+          status?: number
+          streamhub_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outputs_input_id_fkey"
+            columns: ["input_id"]
+            isOneToOne: false
+            referencedRelation: "inputs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outputs_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outputs_streamhub_id_fkey"
+            columns: ["streamhub_id"]
+            isOneToOne: false
+            referencedRelation: "streamhubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -172,6 +522,82 @@ export type Database = {
           },
         ]
       }
+      streamhubs: {
+        Row: {
+          api_version: string | null
+          capabilities: NonNullable<Json>
+          firmware_version: string | null
+          id: string
+          location: string | null
+          name: string
+          org_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          api_version?: string | null
+          capabilities?: NonNullable<Json>
+          firmware_version?: string | null
+          id?: string
+          location?: string | null
+          name: string
+          org_id: string
+          status?: string
+        }
+        Update: {
+          api_version?: string | null
+          capabilities?: NonNullable<Json>
+          firmware_version?: string | null
+          id?: string
+          location?: string | null
+          name?: string
+          org_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "streamhubs_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      watch_sessions: {
+        Row: {
+          expires_at: string
+          input_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at?: string
+          input_id: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          input_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "watch_sessions_input_id_fkey"
+            columns: ["input_id"]
+            isOneToOne: false
+            referencedRelation: "inputs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watch_sessions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -185,6 +611,11 @@ export type Database = {
         }
         Returns: boolean
       }
+      can_command: {
+        Args: { _input_id: string; _type: string; _user_id: string }
+        Returns: boolean
+      }
+      can_direct_org: { Args: { _org: string }; Returns: boolean }
       can_manage_org: { Args: { _org: string }; Returns: boolean }
       can_reset_member_mfa: {
         Args: { _org: string; _user: string }
@@ -220,7 +651,16 @@ export type Database = {
       revoke_invitation: { Args: { _id: string }; Returns: undefined }
     }
     Enums: {
+      command_status:
+        | "queued"
+        | "running"
+        | "done"
+        | "failed"
+        | "expired"
+        | "rejected"
+      input_quality: "good" | "warn" | "bad"
       org_role: "owner" | "admin" | "regia" | "operatore" | "viewer"
+      output_kind: "sdi" | "ndi" | "ip"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -348,7 +788,17 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      command_status: [
+        "queued",
+        "running",
+        "done",
+        "failed",
+        "expired",
+        "rejected",
+      ],
+      input_quality: ["good", "warn", "bad"],
       org_role: ["owner", "admin", "regia", "operatore", "viewer"],
+      output_kind: ["sdi", "ndi", "ip"],
     },
   },
 } as const

@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowRight, LogOut, ShieldCheck, UsersRound } from "lucide-react";
+import { ArrowRight, FlaskConical, LogOut, ShieldCheck, UsersRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -13,6 +13,7 @@ import { LocaleToggle, ThemeToggle } from "@/components/streamplus";
 import { useI18n } from "@/i18n";
 import { getCatalogAccess } from "@/lib/catalog-access.functions";
 import { errorKey } from "@/lib/errors";
+import { canUseSimulator } from "@/lib/simulator";
 import { useSignOut } from "@/lib/session";
 
 export const Route = createFileRoute("/_authenticated/altro")({
@@ -58,6 +59,12 @@ function More() {
   const signOut = useSignOut();
   const checkAccess = useServerFn(getCatalogAccess);
   const access = useQuery({ queryKey: ["catalog-access"], queryFn: () => checkAccess() });
+
+  const simulator = canUseSimulator({
+    isDev: import.meta.env.DEV,
+    hostname: window.location.hostname,
+    role: current?.role,
+  });
 
   const [name, setName] = useState(profile?.displayName ?? "");
   const save = useMutation({
@@ -116,15 +123,28 @@ function More() {
         </div>
       </Panel>
 
-      {access.data?.allowed ? (
+      {access.data?.allowed || simulator ? (
         <Panel title={t("more.tools")}>
-          <Link
-            to="/catalog"
-            className="focus-ring inline-flex min-h-12 items-center justify-between gap-3 rounded-button border border-line-strong px-4 text-base font-semibold"
-          >
-            {t("app.openCatalog")}
-            <ArrowRight aria-hidden="true" className="size-5" />
-          </Link>
+          <div className="grid grid-cols-1 gap-2">
+            {access.data?.allowed ? (
+              <Link
+                to="/catalog"
+                className="focus-ring inline-flex min-h-12 items-center justify-between gap-3 rounded-button border border-line-strong px-4 text-base font-semibold"
+              >
+                {t("app.openCatalog")}
+                <ArrowRight aria-hidden="true" className="size-5" />
+              </Link>
+            ) : null}
+            {simulator ? (
+              <Link to="/altro/simulatore" className={rowClass}>
+                <RowBody
+                  icon={FlaskConical}
+                  title={t("more.simulator")}
+                  body={t("more.simulator.body")}
+                />
+              </Link>
+            ) : null}
+          </div>
         </Panel>
       ) : null}
 

@@ -50,3 +50,6 @@ use the editor.
 - Server functions that need the user take `requireSupabaseAuth`; the bearer comes from `src/lib/supabase-auth-attacher.ts`, registered in `src/start.ts`. Why: this project has no generated attacher.
 - Database rules are checked with a `DO` block that ends in `RAISE` (always rolled back), using the deferrable `profiles` foreign key; never create accounts to test. Why: the database is the owner's own.
 - The authenticator QR code sits on literal white: the only colour outside the tokens. Why: scanners need it in both themes.
+- The app only reads `streamhubs`, `agents`, `inputs`, `outputs`, `link_samples`; its only operational writes are `commands` (insert), `input_assignments` and `watch_sessions`. Why: state belongs to the Agent (service role).
+- Command permissions live in `can_command` / `can_direct_org`, used by the INSERT policy on `commands`; clients never update a command. Why: one matrix, enforced in the database.
+- The simulator (`src/lib/simulator*.ts`) writes with the service role only after `assertSimulatorAllowed` (development host + `can_manage_org`) and only to the hub whose `capabilities` carry `simulated: true`. Why: no write path to real state from the app.

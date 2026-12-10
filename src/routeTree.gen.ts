@@ -22,6 +22,7 @@ import { Route as AuthenticatedRegiaRouteImport } from './routes/_authenticated/
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthenticatedAltroOrganizzazioneRouteImport } from './routes/_authenticated/altro_.organizzazione'
 import { Route as AuthenticatedAltroSicurezzaRouteImport } from './routes/_authenticated/altro_.sicurezza'
+import { Route as AuthenticatedAltroSimulatoreRouteImport } from './routes/_authenticated/altro_.simulatore'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -89,6 +90,12 @@ const AuthenticatedAltroSicurezzaRoute =
     path: '/altro/sicurezza',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedAltroSimulatoreRoute =
+  AuthenticatedAltroSimulatoreRouteImport.update({
+    id: '/altro_/simulatore',
+    path: '/altro/simulatore',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -103,6 +110,7 @@ export interface FileRoutesByFullPath {
   '/invite/$token': typeof InviteTokenRoute
   '/altro/organizzazione': typeof AuthenticatedAltroOrganizzazioneRoute
   '/altro/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
+  '/altro/simulatore': typeof AuthenticatedAltroSimulatoreRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -117,6 +125,7 @@ export interface FileRoutesByTo {
   '/invite/$token': typeof InviteTokenRoute
   '/altro/organizzazione': typeof AuthenticatedAltroOrganizzazioneRoute
   '/altro/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
+  '/altro/simulatore': typeof AuthenticatedAltroSimulatoreRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -133,6 +142,7 @@ export interface FileRoutesById {
   '/invite/$token': typeof InviteTokenRoute
   '/_authenticated/altro_/organizzazione': typeof AuthenticatedAltroOrganizzazioneRoute
   '/_authenticated/altro_/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
+  '/_authenticated/altro_/simulatore': typeof AuthenticatedAltroSimulatoreRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -149,6 +159,7 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/altro/organizzazione'
     | '/altro/sicurezza'
+    | '/altro/simulatore'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -163,6 +174,7 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/altro/organizzazione'
     | '/altro/sicurezza'
+    | '/altro/simulatore'
   id:
     | '__root__'
     | '/'
@@ -178,6 +190,7 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/_authenticated/altro_/organizzazione'
     | '/_authenticated/altro_/sicurezza'
+    | '/_authenticated/altro_/simulatore'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -282,6 +295,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAltroSicurezzaRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/altro_/simulatore': {
+      id: '/_authenticated/altro_/simulatore'
+      path: '/altro/simulatore'
+      fullPath: '/altro/simulatore'
+      preLoaderRoute: typeof AuthenticatedAltroSimulatoreRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
@@ -293,6 +313,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedRegiaRoute: typeof AuthenticatedRegiaRoute
   AuthenticatedAltroOrganizzazioneRoute: typeof AuthenticatedAltroOrganizzazioneRoute
   AuthenticatedAltroSicurezzaRoute: typeof AuthenticatedAltroSicurezzaRoute
+  AuthenticatedAltroSimulatoreRoute: typeof AuthenticatedAltroSimulatoreRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -303,6 +324,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedRegiaRoute: AuthenticatedRegiaRoute,
   AuthenticatedAltroOrganizzazioneRoute: AuthenticatedAltroOrganizzazioneRoute,
   AuthenticatedAltroSicurezzaRoute: AuthenticatedAltroSicurezzaRoute,
+  AuthenticatedAltroSimulatoreRoute: AuthenticatedAltroSimulatoreRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
