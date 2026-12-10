@@ -679,6 +679,7 @@ export type Database = {
         Args: { _org: string; _user: string }
         Returns: boolean
       }
+      command_read_scope: { Args: { _org: string }; Returns: string }
       create_invitation: {
         Args: {
           _email: string
@@ -691,6 +692,46 @@ export type Database = {
       get_invitation: { Args: { _token: string }; Returns: Json }
       has_org_access: { Args: { _org: string }; Returns: boolean }
       is_org_member: { Args: { _org: string }; Returns: boolean }
+      list_command_log: {
+        Args: {
+          _before?: string
+          _before_id?: string
+          _from?: string
+          _input?: string
+          _limit?: number
+          _org: string
+          _phase?: string
+          _to?: string
+          _type?: string
+          _user?: string
+        }
+        Returns: {
+          created_at: string
+          duration_ms: number
+          error: string
+          id: string
+          input_id: string
+          input_name: string
+          input_slot: number
+          output_kind: Database["public"]["Enums"]["output_kind"]
+          output_name: string
+          params: Json
+          phase: string
+          requested_by: string
+          streamhub_name: string
+          type: string
+          user_email: string
+          user_name: string
+        }[]
+      }
+      list_command_log_users: {
+        Args: { _org: string }
+        Returns: {
+          user_email: string
+          user_id: string
+          user_name: string
+        }[]
+      }
       list_org_members: {
         Args: { _org: string }
         Returns: {
