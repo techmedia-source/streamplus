@@ -5,9 +5,13 @@ import {
   keepLossWindow,
   lossReading,
   parseInputState,
+  parsePreviewFrame,
+  previewTopic,
   RESIDUAL_LOSS_GROUP,
   RESIDUAL_LOSS_WINDOW_MS,
   residualLossPct,
+  shouldWriteState,
+  STATE_WRITE_INTERVAL_MS,
   videoFormatLabel,
   type LossReading,
   type StreamStatsEntry,
@@ -103,7 +107,7 @@ describe("inputs.state", () => {
       liveInfo: { delay: 1200, resolution: "HDTV_720P", videoFrequency: "FR_59_94_HZ", extra: 1 },
       links: [{ name: "5G-1", rx_bitrate: 2500, rtt: 40, rx_percent_lost: 1 }, { rtt: 3 }],
       streamStats: { ip: [{ name: "ip", rx_packets: 10, rx_lost_packets: 1 }], other: [] },
-      agent: { links_at_start: 3, residual_loss_pct: 0.4 },
+      agent: { links_at_start: 3, residual_loss_pct: 0.4, quality: "warn", loss_readings: [{ ts: 1 }] },
       battery_pct: 80,
     });
     expect(state.liveInfo).toEqual({
@@ -114,7 +118,7 @@ describe("inputs.state", () => {
     expect(state.links).toHaveLength(1);
     expect(state.links[0]).toMatchObject({ name: "5G-1", rx_bitrate: 2500, rtt: 40, tx_bitrate: 0 });
     expect(Object.keys(state.streamStats ?? {})).toEqual(["ip"]);
-    expect(state.agent).toEqual({ links_at_start: 3, residual_loss_pct: 0.4 });
+    expect(state.agent).toEqual({ links_at_start: 3, residual_loss_pct: 0.4, quality: "warn" });
     expect(Object.keys(state).sort()).toEqual(["agent", "links", "liveInfo", "streamStats"]);
   });
 
@@ -134,5 +138,40 @@ describe("inputs.state", () => {
     expect(videoFormatLabel({ resolution: "FHD" })).toBe("FHD");
     expect(videoFormatLabel({})).toBeNull();
     expect(videoFormatLabel(null)).toBeNull();
+  });
+
+  it("is written when the quality class changes, otherwise at most every 5 seconds", () => {
+    expect(STATE_WRITE_INTERVAL_MS).toBe(5_000);
+    expect(shouldWriteState(null, "good", 0)).toBe(true);
+    const written = { quality: "good" as const, at: 10_000 };
+    expect(shouldWriteState(written, "good", 12_000)).toBe(false);
+    expect(shouldWriteState(written, "good", 14_999)).toBe(false);
+    expect(shouldWriteState(written, "good", 15_000)).toBe(true);
+    expect(shouldWriteState(written, "warn", 10_500)).toBe(true);
+    expect(shouldWriteState(written, null, 10_500)).toBe(true);
+  });
+});
+
+describe("Live preview", () => {
+  it("travels on the topic preview:{input_id}", () => {
+    expect(previewTopic("abc")).toBe("preview:abc");
+  });
+
+  it("carries a JPEG and one audio level per channel", () => {
+    expect(
+      parsePreviewFrame({
+        jpeg_base64: "AAAA",
+        audio_levels: [{ peak: -12, decay: -20 }, { peak: "x" }, { peak: -3, decay: -9 }],
+      }),
+    ).toEqual({
+      jpeg_base64: "AAAA",
+      audio_levels: [
+        { peak: -12, decay: -20 },
+        { peak: -3, decay: -9 },
+      ],
+    });
+    expect(parsePreviewFrame({ jpeg_base64: "AAAA" })).toEqual({ jpeg_base64: "AAAA", audio_levels: [] });
+    expect(parsePreviewFrame({ audio_levels: [] })).toBeNull();
+    expect(parsePreviewFrame(null)).toBeNull();
   });
 });

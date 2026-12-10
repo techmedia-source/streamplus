@@ -1,12 +1,16 @@
 import {
   activeLinkCount,
+  COMMAND,
   keepLossWindow,
   lossReading,
   residualLossPct,
+  shouldWriteState,
   totalRxBitrate,
   type InputState,
   type LinkStatistic,
   type LiveInfo,
+  type LossReading,
+  type StreamStats,
   type StreamStatsEntry,
 } from "@/contracts/agent-contract";
 
@@ -32,6 +36,9 @@ export const SIM_OUTPUT_COUNT = 4;
 export const SIM_SAMPLE_RETENTION_MS = 10 * 60_000;
 /** Size of one transport packet of the fake stream, used to turn bitrate into packet counters. */
 export const SIM_PACKET_BYTES = 1316;
+
+/** A fake live preview frame is broadcast this often for each input somebody is watching. */
+export const SIM_FRAME_MS = 1_000;
 
 /** Each fake preview image is replaced this often, for inputs that are connected or on air. */
 export const SIM_PREVIEW_MS = 5_000;
@@ -304,7 +311,9 @@ export function seedInputs(rand: () => number = Math.random): SimInput[] {
         agent: {
           links_at_start: connected && isLive(seed.channel) ? links.length : null,
           residual_loss_pct: null,
-          loss_readings: [],
+          quality: connected
+            ? inputQuality({ residualLossPct: 0, activeLinks: links.length, linksAtStart: null })
+            : null,
         },
       },
     };
@@ -362,6 +371,34 @@ function stepLink(
   );
 }
 
+/** Faults the simulator page can provoke on one input, each until it is restored. */
+export interface InputFaults {
+  /** The first active link turns slow and lossy. */
+  degradedLink?: boolean;
+  /** Recovery leaves this much loss in the stream, well past the "bad" threshold. */
+  highLoss?: boolean;
+  /** The live drops: StreamHub reports the channel in error. */
+  liveDrop?: boolean;
+  /** The unit is gone. */
+  disconnected?: boolean;
+  /** One-shot, right after "disconnected" is restored: the unit comes back at once. */
+  reconnect?: boolean;
+}
+
+export const SIM_HIGH_LOSS_PCT = 3;
+export const SIM_DROP_MESSAGE = "Stream lost";
+
+export interface StepContext {
+  /** Readings of the 10-second window, kept in the simulator's memory, never in the database. */
+  readings?: readonly LossReading[];
+  faults?: InputFaults;
+}
+
+export interface SimStep {
+  input: SimInput;
+  readings: LossReading[];
+}
+
 /**
  * One refresh of one input: connection and live state drift, links fluctuate, the unit moves.
  * `now` is the time of the poll, used for the 10-second window of the residual loss.
@@ -371,11 +408,14 @@ export function stepInput(
   rand: () => number = Math.random,
   thresholds: QualityThresholds = DEFAULT_QUALITY_THRESHOLDS,
   now: number = Date.now(),
-): SimInput {
+  { readings: window = [], faults = {} }: StepContext = {},
+): SimStep {
   const next: SimInput = { ...input, state: { ...input.state } };
 
-  if (input.connection_status === CONNECTION.disconnected) {
-    if (rand() < 0.06) next.connection_status = CONNECTION.connecting;
+  if (faults.disconnected) {
+    next.connection_status = CONNECTION.disconnected;
+  } else if (input.connection_status === CONNECTION.disconnected) {
+    if (faults.reconnect || rand() < 0.06) next.connection_status = CONNECTION.connecting;
   } else if (input.connection_status === CONNECTION.connecting) {
     next.connection_status = CONNECTION.connected;
     next.channel_status = CHANNEL.idle;
@@ -389,23 +429,36 @@ export function stepInput(
   if (next.connection_status !== CONNECTION.connected) {
     const off = next.connection_status === CONNECTION.disconnected;
     return {
-      ...next,
-      channel_status: off ? CHANNEL.free : next.channel_status,
-      recorder_status: off ? RECORDER.off : next.recorder_status,
-      mission_id: off ? null : next.mission_id,
-      message: null,
-      quality: null,
-      state: {
-        liveInfo: null,
-        links: input.state.links.map((link) => deadLink(link.name)),
-        streamStats: null,
-        agent: { links_at_start: null, residual_loss_pct: null, loss_readings: [] },
+      input: {
+        ...next,
+        channel_status: off ? CHANNEL.free : next.channel_status,
+        recorder_status: off ? RECORDER.off : next.recorder_status,
+        mission_id: off ? null : next.mission_id,
+        message: null,
+        quality: null,
+        state: {
+          liveInfo: null,
+          links: input.state.links.map((link) => deadLink(link.name)),
+          streamStats: null,
+          agent: { links_at_start: null, residual_loss_pct: null, quality: null },
+        },
       },
+      readings: [],
     };
   }
 
-  if (next.channel_status === CHANNEL.idle && rand() < 0.04) next.channel_status = CHANNEL.running;
-  else if (next.channel_status === CHANNEL.running && rand() < 0.01) {
+  if (faults.liveDrop) {
+    if (isLive(next.channel_status)) {
+      next.channel_status = CHANNEL.error;
+      next.message = SIM_DROP_MESSAGE;
+    }
+  } else if (next.channel_status === CHANNEL.error && next.message === SIM_DROP_MESSAGE) {
+    // The provoked drop was restored: the live is back.
+    next.channel_status = CHANNEL.running;
+    next.message = null;
+  } else if (next.channel_status === CHANNEL.idle && rand() < 0.04) {
+    next.channel_status = CHANNEL.running;
+  } else if (next.channel_status === CHANNEL.running && rand() < 0.01) {
     next.channel_status = CHANNEL.error;
     next.message = "Video signal lost";
   } else if (next.channel_status === CHANNEL.error && rand() < 0.3) {
@@ -415,6 +468,12 @@ export function stepInput(
 
   const justConnected = activeLinkCount(input.state.links) === 0;
   const links = input.state.links.map((link) => stepLink(link, rand, thresholds, justConnected));
+  if (faults.degradedLink) {
+    const index = links.findIndex((link) => link.rx_bitrate > 0);
+    const previous = input.state.links[index];
+    const target = links[index];
+    if (target) links[index] = linkPoll(target.name, { rx: 500, rtt: 600, loss: 8 }, previous);
+  }
   const active = activeLinkCount(links);
   const bitrate = totalRxBitrate(links);
 
@@ -427,13 +486,11 @@ export function stepInput(
   // Stream counters after recovery, then the residual loss exactly as the real Agent computes it:
   // interval by interval on the `ip` group, averaged over the 10-second window.
   const packets = packetsIn(bitrate, SIM_TICK_MS);
-  const lost = Math.round((packets * simulatedResidualLossPct(links)) / 100);
+  const lossPct = faults.highLoss ? SIM_HIGH_LOSS_PCT : simulatedResidualLossPct(links);
+  const lost = Math.round((packets * lossPct) / 100);
   const streamStats = { ip: [ipStats(bitrate, packets, lost, input.state.streamStats?.ip?.[0])] };
   const reading = lossReading(streamStats, now);
-  const readings = keepLossWindow(
-    [...(input.state.agent.loss_readings ?? []), ...(reading ? [reading] : [])],
-    now,
-  );
+  const readings = keepLossWindow([...window, ...(reading ? [reading] : [])], now);
   const residual = residualLossPct(readings, now);
 
   next.quality = inputQuality(
@@ -449,10 +506,116 @@ export function stepInput(
     agent: {
       links_at_start: linksAtStart,
       residual_loss_pct: residual === null ? null : round(residual, 3),
-      loss_readings: readings,
+      quality: next.quality,
     },
   };
-  return next;
+  return { input: next, readings };
+}
+
+/** What the simulator page remembers about one input between refreshes: never in the database. */
+export interface SimMemoryEntry {
+  links: LinkStatistic[];
+  streamStats: StreamStats | null;
+  readings: LossReading[];
+  /** Quality class and time of the last `inputs.state` write. */
+  written: { quality: SimQuality | null; at: number };
+}
+export type SimMemory = ReadonlyMap<string, SimMemoryEntry>;
+
+export type SimRow = SimInput & { id: string };
+
+/** What one refresh writes for one input; `state`, `lat` and `lon` only when they are due. */
+export interface SimUpdate {
+  id: string;
+  channel_status: number;
+  connection_status: number;
+  recorder_status: number;
+  message: string | null;
+  mission_id: string | null;
+  quality: SimQuality | null;
+  state?: InputState;
+  lat?: number;
+  lon?: number;
+}
+
+export interface SimSample {
+  input_id: string;
+  link_name: string;
+  rx_kbps: number;
+  rtt_ms: number;
+  loss_pct: number;
+}
+
+/**
+ * One refresh of the fake StreamHub. Connection, live and recording states and the quality class
+ * are written at once; `inputs.state` and the position when the class or a state changes,
+ * otherwise at most every 5 seconds. Live parameters and the links at start come from the
+ * database row (commands change them); links, counters and readings from the page's memory.
+ */
+export function simulateTick(
+  rows: readonly SimRow[],
+  memory: SimMemory,
+  options: {
+    now: number;
+    rand?: () => number;
+    thresholds?: QualityThresholds;
+    faults?: Readonly<Record<string, InputFaults>>;
+  },
+): { updates: SimUpdate[]; samples: SimSample[]; memory: Map<string, SimMemoryEntry> } {
+  const { now, rand = Math.random, thresholds = DEFAULT_QUALITY_THRESHOLDS, faults = {} } = options;
+  const updates: SimUpdate[] = [];
+  const samples: SimSample[] = [];
+  const nextMemory = new Map<string, SimMemoryEntry>();
+
+  for (const row of rows) {
+    const remembered = memory.get(row.id);
+    const current: SimInput = remembered
+      ? {
+          ...row,
+          state: { ...row.state, links: remembered.links, streamStats: remembered.streamStats },
+        }
+      : row;
+    const context: StepContext = { readings: remembered?.readings ?? [] };
+    const inputFaults = faults[row.id];
+    if (inputFaults) context.faults = inputFaults;
+    const { input: next, readings } = stepInput(current, rand, thresholds, now, context);
+
+    const stateChanged =
+      next.connection_status !== row.connection_status ||
+      next.channel_status !== row.channel_status ||
+      next.state.agent.links_at_start !== row.state.agent.links_at_start;
+    const write =
+      stateChanged || shouldWriteState(remembered?.written ?? null, next.quality, now);
+
+    updates.push({
+      id: row.id,
+      channel_status: next.channel_status,
+      connection_status: next.connection_status,
+      recorder_status: next.recorder_status,
+      message: next.message,
+      mission_id: next.mission_id,
+      quality: next.quality,
+      ...(write ? { state: next.state, lat: next.lat, lon: next.lon } : {}),
+    });
+    for (const link of next.state.links) {
+      if (link.rx_bitrate <= 0) continue;
+      samples.push({
+        input_id: row.id,
+        link_name: link.name,
+        rx_kbps: link.rx_bitrate,
+        rtt_ms: link.rtt,
+        loss_pct: link.rx_percent_lost,
+      });
+    }
+    nextMemory.set(row.id, {
+      links: next.state.links,
+      streamStats: next.state.streamStats,
+      readings,
+      written:
+        write || !remembered ? { quality: next.quality, at: now } : remembered.written,
+    });
+  }
+  return { updates, samples, memory: nextMemory };
 }
 
 export interface SimCommandEffect {
@@ -460,27 +623,52 @@ export interface SimCommandEffect {
   recorder_status?: number;
   /** New value of `state.agent.links_at_start`. */
   links_at_start?: number | null;
+  /** Fields merged into `state.liveInfo`. */
+  live_info?: LiveInfo;
 }
 
-/** What a completed command changes on its input; other commands only report done. */
+const paramValue = (params: unknown): number | null => {
+  const value =
+    params !== null && typeof params === "object" ? (params as { value?: unknown }).value : null;
+  return typeof value === "number" && Number.isFinite(value) ? Math.round(value) : null;
+};
+
+/**
+ * What a completed command changes on its input; other commands only report done. The recorder
+ * state StreamHub reports is taken to be its own recording: recording on the unit changes nothing
+ * the app can read.
+ */
 export function commandEffect(
   type: string,
   input: Pick<SimInput, "channel_status" | "connection_status" | "recorder_status"> & {
     /** Links carrying data now: remembered as the starting point when a live begins. */
     active_links?: number;
   },
+  params?: unknown,
 ): SimCommandEffect {
   if (input.connection_status !== CONNECTION.connected) return {};
-  if (type === "live.start") {
+  if (type === COMMAND.liveStart) {
     if (isLive(input.channel_status)) return {};
     const active = input.active_links ?? 0;
     return { channel_status: CHANNEL.running, links_at_start: active > 0 ? active : null };
   }
-  if (type === "live.stop") return { channel_status: CHANNEL.idle, links_at_start: null };
-  if (type === "record.start") return { recorder_status: RECORDER.running };
-  if (type === "record.stop") return { recorder_status: RECORDER.off };
+  if (type === COMMAND.liveStop) return { channel_status: CHANNEL.idle, links_at_start: null };
+  if (type === COMMAND.recordHubStart) return { recorder_status: RECORDER.running };
+  if (type === COMMAND.recordHubStop) return { recorder_status: RECORDER.off };
+  const value = paramValue(params);
+  if (type === COMMAND.liveSetLatency && value !== null) return { live_info: { delay: value } };
+  if (type === COMMAND.liveSetBitrate && value !== null) {
+    return { live_info: { videoCappedBitrate: value } };
+  }
   return {};
 }
+
+/** A command sent to a StreamHub that does not answer fails with this error. */
+export const SIM_HUB_ERRORS = {
+  unreachable: "StreamHub did not answer (simulated)",
+  auth_error: "401 Unauthorized: wrong api key (simulated)",
+} as const;
+export type SimHubFault = keyof typeof SIM_HUB_ERRORS;
 
 /** A queued command is due once it has waited the simulator's delay. */
 export function isCommandDue(createdAt: number, now: number): boolean {

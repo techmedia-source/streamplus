@@ -725,7 +725,23 @@ export type Database = {
         Args: { _inputs: Json; _org: string; _outputs: Json }
         Returns: string
       }
+      sim_fail_command: {
+        Args: { _command: string; _error: string; _hub: string }
+        Returns: boolean
+      }
       sim_remove_hub: { Args: { _hub: string }; Returns: boolean }
+      sim_report_hub: {
+        Args: {
+          _error: string
+          _hub: string
+          _status: Database["public"]["Enums"]["hub_status"]
+        }
+        Returns: undefined
+      }
+      sim_send_preview: {
+        Args: { _hub: string; _input: string; _payload: Json }
+        Returns: boolean
+      }
       sim_touch_previews: {
         Args: { _hub: string; _inputs: string[] }
         Returns: number

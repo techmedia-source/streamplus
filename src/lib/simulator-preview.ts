@@ -39,3 +39,11 @@ export function renderFakePreview(name: string, slot: string, live: boolean, at:
 
   return canvas.toDataURL("image/jpeg", 0.6).split(",")[1] ?? "";
 }
+
+/** Fake stereo levels that move with time: dB between 0 and -50, as StreamHub reports them. */
+export function fakeAudioLevels(at: number): { peak: number; decay: number }[] {
+  return [0, 1.7].map((phase) => {
+    const peak = Math.round(-14 + Math.sin(at / 700 + phase) * 9 + Math.sin(at / 230 + phase) * 3);
+    return { peak: Math.min(0, Math.max(-50, peak)), decay: Math.max(-50, peak - 8) };
+  });
+}

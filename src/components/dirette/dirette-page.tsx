@@ -309,6 +309,7 @@ function Board({ orgId, userId }: { orgId: string; userId: string }) {
       {selected ? (
         <DetailPanel>
           <LiveInputDetail
+            key={selected.id}
             input={selected}
             link={links.get(selected.streamhub_id)}
             hubName={

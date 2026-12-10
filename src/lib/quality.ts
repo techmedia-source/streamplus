@@ -1,7 +1,7 @@
-import type { LinkStatistic } from "@/contracts/agent-contract";
+import type { LinkStatistic, QualityClass } from "@/contracts/agent-contract";
 
 /** Grade of a contribution, as stored in `inputs.quality`. */
-export type Quality = "good" | "warn" | "bad";
+export type Quality = QualityClass;
 
 /** One row of `org_quality_settings`: tuned per organization during the pilot. */
 export interface QualityThresholds {

@@ -1,4 +1,4 @@
-import { HardDriveDownload, KeyRound, ServerOff, Unplug } from "lucide-react";
+import { HardDriveDownload, Hourglass, KeyRound, ServerOff, Unplug } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 
 const view: Record<StaleReason, { icon: LucideIcon; label: MessageKey }> = {
   agent_unreachable: { icon: ServerOff, label: "agent.unreachable" },
+  agent_starting: { icon: Hourglass, label: "agent.starting" },
   hub_unreachable: { icon: Unplug, label: "hub.unreachable" },
   hub_auth_error: { icon: KeyRound, label: "hub.authError" },
   not_installed: { icon: HardDriveDownload, label: "agent.notInstalled" },

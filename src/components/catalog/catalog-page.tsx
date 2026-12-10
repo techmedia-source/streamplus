@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import {
   AgentBanner,
   AgentSetupNotice,
+  CommandButton,
+  CommandStatusRow,
   CommandToast,
   ConfirmSheet,
   ConfirmSheetBody,
@@ -15,9 +17,11 @@ import {
   InputPreview,
   InputStageBadge,
   InputTile,
+  LinkChart,
   LocaleToggle,
   MasterStatusBar,
   OnAirPill,
+  ParamSlider,
   QualityLight,
   RecordingMark,
   showCommandToast,
@@ -448,7 +452,20 @@ const demoLink = (name: string, rx: number, rtt: number, loss: number) => ({
 
 /** Fake `inputs.state`, in the shape of the Agent contract. */
 const demoState: InputState = {
-  liveInfo: { resolution: "HDTV_1080I", videoFrequency: "FR_50_HZ", delay: 1500 },
+  liveInfo: {
+    resolution: "HDTV_1080I",
+    videoFrequency: "FR_50_HZ",
+    delay: 1500,
+    videoBitrateMode: "VBR",
+    videoCappedBitrate: 6000,
+    videoMinBitrate: 500,
+    videoMaxBitrate: 8000,
+    liveMinLatency: 800,
+    liveMaxLatency: 5000,
+    videoInput: "SDI",
+    audioChannelMode: "STEREO",
+    liveProfileID: "0",
+  },
   links: [
     demoLink("5G-1", 2600, 48, 0),
     demoLink("5G-2", 2100, 210, 2),
@@ -456,8 +473,77 @@ const demoState: InputState = {
     demoLink("Wi-Fi", 0, 0, 0),
   ],
   streamStats: null,
-  agent: { links_at_start: 4, residual_loss_pct: 0.12 },
+  agent: { links_at_start: 4, residual_loss_pct: 0.12, quality: "warn" },
 };
+
+function demoSeries(base: number) {
+  const points = (offset: number, rtt: number, loss: number) =>
+    Array.from({ length: 60 }, (_, index) => ({
+      t: base - (59 - index) * 5_000,
+      rtt: Math.round(rtt + Math.sin((index + offset) / 4) * rtt * 0.3),
+      loss: index > 40 && index < 48 ? loss : 0,
+    }));
+  return [
+    { name: "5G-1", points: points(0, 60, 0) },
+    { name: "5G-2", points: points(3, 180, 4) },
+    { name: "LTE-1", points: points(6, 320, 9).slice(0, 30) },
+  ];
+}
+
+function ChartDemo({ base }: { base: number }) {
+  const { t } = useI18n();
+  const series = demoSeries(base);
+  return (
+    <div className="grid gap-4">
+      <LinkChart
+        title={t("chart.rtt")}
+        metric="rtt"
+        series={series}
+        now={base}
+        floor={200}
+        format={(value) => t("unit.ms", { value })}
+      />
+      <LinkChart
+        title={t("chart.loss")}
+        metric="loss"
+        series={series}
+        now={base}
+        floor={5}
+        format={(value) => `${value}%`}
+      />
+    </div>
+  );
+}
+
+function SliderDemo() {
+  const { t } = useI18n();
+  const [value, setValue] = useState(1500);
+  return (
+    <ParamSlider
+      label={t("cmd.setLatency")}
+      min={800}
+      max={5000}
+      step={50}
+      value={value}
+      format={(ms) => t("unit.ms", { value: ms })}
+      onCommit={setValue}
+    />
+  );
+}
+
+function CommandsDemo({ base }: { base: number }) {
+  const { t } = useI18n();
+  return (
+    <div className="grid gap-3">
+      <HoldToConfirmButton label={t("cmd.liveStop")} tone="onair" onConfirm={() => {}} className="w-full" />
+      <CommandButton label={t("cmd.recordHubStart")} icon={Square} onPress={() => {}} />
+      <SliderDemo />
+      <ul className="grid gap-1.5">
+        <CommandStatusRow label={t("cmd.liveStart")} phase="done" sentAt={base - 30_000} />
+      </ul>
+    </div>
+  );
+}
 
 function TileDemo({ base }: { base: number }) {
   const [selected, setSelected] = useState("IN 1");
@@ -809,6 +895,7 @@ export function CatalogPage() {
             <StaleNote reason="agent_unreachable" updatedAt={base - 47_000} />
             <StaleNote reason="hub_unreachable" updatedAt={base - 23_000} />
             <StaleNote reason="hub_auth_error" updatedAt={base - 61_000} />
+            <StaleNote reason="agent_starting" updatedAt={null} />
             <StaleNote reason="not_installed" updatedAt={null} canInstall />
             <StaleNote reason="not_installed" updatedAt={null} />
           </div>
@@ -835,6 +922,12 @@ export function CatalogPage() {
               lon={12.4788}
               updatedAt={base - 2000}
               now={base}
+              audioLevels={[
+                { peak: -14, decay: -22 },
+                { peak: -4, decay: -12 },
+              ]}
+              commands={<CommandsDemo base={base} />}
+              chart={<ChartDemo base={base} />}
               onClose={() => {}}
             />
             <InputDetail
@@ -889,6 +982,67 @@ export function CatalogPage() {
                 </span>
               }
             />
+          </div>
+        </Showcase>
+
+        <Showcase title="CommandButton" description={t("catalog.commandButton.desc")}>
+          <div className="grid max-w-100 gap-2">
+            <CommandButton label={t("cmd.liveStart")} icon={Play} tone="primary" onPress={() => {}} />
+            <CommandButton label={t("cmd.recordHubStart")} icon={Square} onPress={() => {}} />
+            <CommandButton label={t("cmd.recordHubStart")} icon={Square} pending onPress={() => {}} />
+          </div>
+        </Showcase>
+
+        <Showcase title="CommandStatusRow" description={t("catalog.commandStatus.desc")}>
+          <ul className="grid max-w-100 gap-1.5">
+            <CommandStatusRow label={t("cmd.liveStart")} phase="queued" sentAt={base - 400} />
+            <CommandStatusRow label={t("cmd.liveStart")} phase="running" sentAt={base - 900} />
+            <CommandStatusRow label={t("cmd.recordHubStart")} phase="done" sentAt={base - 8_000} />
+            <CommandStatusRow
+              label={t("cmd.liveStop")}
+              phase="failed"
+              error="StreamHub did not answer"
+              sentAt={base - 20_000}
+            />
+            <CommandStatusRow label={t("cmd.recordUnitStart")} phase="expired" sentAt={base - 40_000} />
+            <CommandStatusRow label={t("cmd.liveStart")} phase="rejected" sentAt={base - 60_000} />
+          </ul>
+        </Showcase>
+
+        <Showcase title="ParamSlider" description={t("catalog.paramSlider.desc")}>
+          <div className="grid max-w-100 gap-4">
+            <SliderDemo />
+            <ParamSlider
+              label={t("cmd.setBitrate")}
+              min={500}
+              max={8000}
+              step={100}
+              value={6000}
+              format={(value) => t("unit.kbps", { value })}
+              pending
+              onCommit={() => {}}
+            />
+          </div>
+        </Showcase>
+
+        <Showcase title="LinkChart" description={t("catalog.linkChart.desc")}>
+          <div className="grid max-w-100 gap-4">
+            <ChartDemo base={base} />
+            <LinkChart
+              title={t("chart.rtt")}
+              metric="rtt"
+              series={[]}
+              now={base}
+              floor={200}
+              format={(value) => t("unit.ms", { value })}
+            />
+          </div>
+        </Showcase>
+
+        <Showcase title="VuMeter · canali" description={t("catalog.vuChannels.desc")}>
+          <div className="grid max-w-100 gap-4">
+            <VuMeter levels={[-20, -9, -3, -48]} />
+            <VuMeter levels={[-20, -9]} stale />
           </div>
         </Showcase>
 

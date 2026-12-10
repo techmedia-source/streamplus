@@ -13,34 +13,46 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { useAccess } from "@/components/account/access-context";
 import { ActionButton, FormError, Panel } from "@/components/account/fields";
 import { ConfirmSheet, FreshnessIndicator, StatusBadge } from "@/components/streamplus";
 import type { StreamStatus } from "@/components/streamplus/status";
-import { activeLinkCount, parseInputState, totalRxBitrate } from "@/contracts/agent-contract";
+import {
+  activeLinkCount,
+  COMMAND,
+  parseInputState,
+  totalRxBitrate,
+} from "@/contracts/agent-contract";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useI18n, type MessageKey } from "@/i18n";
 import { errorKey } from "@/lib/errors";
 import { formatBitrate, formatClock } from "@/lib/format";
 import { inputName, inputSlot, inputStage } from "@/lib/inputs";
-import { renderFakePreview } from "@/lib/simulator-preview";
+import { useQualityThresholds } from "@/lib/live-data";
+import { fakeAudioLevels, renderFakePreview } from "@/lib/simulator-preview";
 import {
   canUseSimulator,
   CHANNEL,
   CONNECTION,
   RECORDER,
   SIM_COMMAND_DELAY_MS,
+  SIM_FRAME_MS,
   SIM_PREVIEW_MS,
   SIM_TICK_MS,
+  simulateTick,
   wantsPreview,
+  type InputFaults,
+  type SimMemory,
+  type SimRow,
 } from "@/lib/simulator";
 import {
   completeSimulatorCommand,
   removeSimulator,
+  sendSimulatorFrames,
   startSimulator,
   storeSimulatorPreviews,
   tickSimulator,
@@ -207,13 +219,93 @@ function Simulator({ orgId }: { orgId: string }) {
   );
 }
 
+type HubFault = "unreachable" | "auth_error";
+type InputFaultKind = "degradedLink" | "highLoss" | "liveDrop" | "disconnected";
+
+const hubFaults: { kind: "mute" | HubFault; label: MessageKey }[] = [
+  { kind: "mute", label: "sim.fault.mute" },
+  { kind: "unreachable", label: "sim.fault.unreachable" },
+  { kind: "auth_error", label: "sim.fault.auth" },
+];
+const inputFaultKinds: { kind: InputFaultKind; label: MessageKey }[] = [
+  { kind: "degradedLink", label: "sim.fault.link" },
+  { kind: "highLoss", label: "sim.fault.loss" },
+  { kind: "liveDrop", label: "sim.fault.drop" },
+  { kind: "disconnected", label: "sim.fault.disconnect" },
+];
+
+/** One fault with its own switch: "Provoca" turns it on, "Ripristina" turns it off. */
+function FaultSwitch({
+  label,
+  active,
+  disabled = false,
+  onToggle,
+}: {
+  label: string;
+  active: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <li
+      data-fault-active={active}
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-button border border-line bg-bg px-3 py-2"
+    >
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold break-words">{label}</span>
+        <span
+          className={`inline-flex items-center gap-1.5 text-xs font-semibold ${active ? "text-warn" : "text-text-muted"}`}
+        >
+          {active ? (
+            <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
+          ) : (
+            <CircleCheck aria-hidden="true" className="size-3.5 shrink-0" />
+          )}
+          {t(active ? "sim.fault.active" : "sim.fault.off")}
+        </span>
+      </span>
+      <button
+        type="button"
+        onClick={onToggle}
+        disabled={disabled}
+        aria-label={`${t(active ? "sim.fault.restore" : "sim.fault.provoke")}: ${label}`}
+        className="focus-ring inline-flex min-h-11 cursor-pointer items-center justify-center rounded-button border border-line-strong bg-surface px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {t(active ? "sim.fault.restore" : "sim.fault.provoke")}
+      </button>
+    </li>
+  );
+}
+
 function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; hubName: string }) {
   const { t, localeTag } = useI18n();
   const queryClient = useQueryClient();
   const tick = useServerFn(tickSimulator);
   const complete = useServerFn(completeSimulatorCommand);
+  const thresholds = useQualityThresholds(orgId);
   const [lastTick, setLastTick] = useState<number | null>(null);
   const [tickError, setTickError] = useState(false);
+
+  // Faults live in this page only: closing it restores everything.
+  const [mute, setMute] = useState(false);
+  const [hubFault, setHubFault] = useState<HubFault | null>(null);
+  const [inputFaults, setInputFaults] = useState<Record<string, InputFaults>>({});
+  const [faultInput, setFaultInput] = useState<string>("");
+
+  // What the simulator remembers between refreshes: links, counters and the readings of the
+  // 10-second window. It is never stored in the database.
+  const memory = useRef<SimMemory>(new Map());
+  const reconnect = useRef(new Set<string>());
+  const latest = useRef({ mute, hubFault, inputFaults, thresholds });
+  latest.current = { mute, hubFault, inputFaults, thresholds };
+  // Refreshes and command outcomes never overlap: each waits for the one before.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const enqueue = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
+    const next = queue.current.then(task, task);
+    queue.current = next.catch(() => undefined);
+    return next;
+  }, []);
 
   const state = useQuery({
     queryKey: stateKey(hubId),
@@ -245,34 +337,57 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
     },
   });
 
-  // The loop lives only while this page is open: one refresh every 2 seconds, never overlapping.
+  // The loop lives only while this page is open: one refresh every 2 seconds, computed here and
+  // stored by the server, which accepts it only for a simulated StreamHub.
   useEffect(() => {
-    let busy = false;
     let active = true;
-    const run = async () => {
-      if (busy) return;
-      busy = true;
-      try {
-        await tick({ data: { orgId } });
-        if (!active) return;
-        setLastTick(Date.now());
-        setTickError(false);
-        await queryClient.invalidateQueries({ queryKey: stateKey(hubId) });
-      } catch {
-        if (active) setTickError(true);
-      } finally {
-        busy = false;
-      }
-    };
+    const run = () =>
+      enqueue(async () => {
+        const faults = latest.current;
+        // A silent Agent writes nothing at all.
+        if (faults.mute) return;
+        try {
+          if (faults.hubFault) {
+            await tick({ data: { orgId, fault: faults.hubFault } });
+          } else {
+            const { data, error } = await supabase
+              .from("inputs")
+              .select("*")
+              .eq("streamhub_id", hubId)
+              .order("hub_index");
+            if (error) throw error;
+            const perInput: Record<string, InputFaults> = { ...faults.inputFaults };
+            for (const id of reconnect.current) perInput[id] = { ...perInput[id], reconnect: true };
+            const plan = simulateTick(
+              data.map((row) => ({
+                ...(row as unknown as SimRow),
+                state: parseInputState(row.state),
+              })),
+              memory.current,
+              { now: Date.now(), thresholds: faults.thresholds, faults: perInput },
+            );
+            await tick({ data: { orgId, updates: plan.updates, samples: plan.samples } });
+            memory.current = plan.memory;
+            reconnect.current.clear();
+          }
+          if (!active) return;
+          setLastTick(Date.now());
+          setTickError(false);
+          await queryClient.invalidateQueries({ queryKey: stateKey(hubId) });
+        } catch {
+          if (active) setTickError(true);
+        }
+      });
     void run();
     const id = window.setInterval(() => void run(), SIM_TICK_MS);
     return () => {
       active = false;
       window.clearInterval(id);
     };
-  }, [tick, orgId, hubId, queryClient]);
+  }, [tick, orgId, hubId, queryClient, enqueue]);
 
-  // Every new command is completed 800 ms after it arrives, as the real Agent would report back.
+  // Every new command gets its outcome 800 ms after it arrives, as the real Agent would report:
+  // done, failed while StreamHub does not answer, nothing at all while the Agent is silent.
   useEffect(() => {
     const timers = new Set<number>();
     const refresh = () => void queryClient.invalidateQueries({ queryKey: commandsKey(hubId) });
@@ -292,9 +407,14 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
           if (!commandId) return;
           const timer = window.setTimeout(() => {
             timers.delete(timer);
-            void complete({ data: { orgId, commandId } })
-              .then(() => queryClient.invalidateQueries({ queryKey: stateKey(hubId) }))
-              .catch(() => undefined);
+            void enqueue(async () => {
+              const faults = latest.current;
+              if (faults.mute) return;
+              await complete({
+                data: { orgId, commandId, ...(faults.hubFault ? { fault: faults.hubFault } : {}) },
+              });
+              await queryClient.invalidateQueries({ queryKey: stateKey(hubId) });
+            }).catch(() => undefined);
           }, SIM_COMMAND_DELAY_MS);
           timers.add(timer);
         },
@@ -314,18 +434,19 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
       timers.forEach((timer) => window.clearTimeout(timer));
       void supabase.removeChannel(channel);
     };
-  }, [complete, orgId, hubId, queryClient]);
+  }, [complete, orgId, hubId, queryClient, enqueue]);
 
   const inputs = state.data?.inputs ?? [];
-
-  // A fake preview image every 5 seconds for the inputs that are connected or on air.
-  const storePreviews = useServerFn(storeSimulatorPreviews);
   const latestInputs = useRef(inputs);
   latestInputs.current = inputs;
+  const silent = () => latest.current.mute || latest.current.hubFault !== null;
+
+  // A fake thumbnail every 5 seconds for the inputs that are connected or on air.
+  const storePreviews = useServerFn(storeSimulatorPreviews);
   useEffect(() => {
     let busy = false;
     const run = async () => {
-      if (busy) return;
+      if (busy || silent()) return;
       const previews = latestInputs.current.filter(wantsPreview).map((input) => ({
         inputId: input.id,
         jpeg: renderFakePreview(
@@ -353,10 +474,64 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
     };
   }, [storePreviews, orgId]);
 
+  // A live frame with audio levels every second, only for the inputs somebody is watching: the
+  // server answers with the list of watched inputs for the next round.
+  const sendFrames = useServerFn(sendSimulatorFrames);
+  useEffect(() => {
+    let busy = false;
+    let watched: string[] = [];
+    const run = async () => {
+      if (busy) return;
+      const at = Date.now();
+      const frames = silent()
+        ? []
+        : latestInputs.current
+            .filter((input) => watched.includes(input.id) && wantsPreview(input))
+            .map((input) => ({
+              inputId: input.id,
+              frame: {
+                jpeg_base64: renderFakePreview(
+                  inputName(input),
+                  inputSlot(input.hub_index),
+                  inputStage(input) === "live",
+                  at,
+                ),
+                audio_levels: fakeAudioLevels(at),
+              },
+            }))
+            .filter((item) => item.frame.jpeg_base64 !== "");
+      busy = true;
+      try {
+        watched = (await sendFrames({ data: { orgId, frames } })).watched;
+      } catch {
+        // The next round tries again.
+      } finally {
+        busy = false;
+      }
+    };
+    const id = window.setInterval(() => void run(), SIM_FRAME_MS);
+    return () => window.clearInterval(id);
+  }, [sendFrames, orgId]);
+
+  const selectedFaultInput = inputs.some((input) => input.id === faultInput)
+    ? faultInput
+    : (inputs[0]?.id ?? "");
+  const toggleInputFault = (kind: InputFaultKind) => {
+    if (!selectedFaultInput) return;
+    const active = inputFaults[selectedFaultInput]?.[kind] === true;
+    // Restoring a disconnected unit brings it back at the next refresh.
+    if (kind === "disconnected" && active) reconnect.current.add(selectedFaultInput);
+    setInputFaults((current) => ({
+      ...current,
+      [selectedFaultInput]: { ...current[selectedFaultInput], [kind]: !active },
+    }));
+  };
+
   const sourceName = (id: string | null) =>
     inputs.find((input) => input.id === id)?.display_name ?? t("sim.none");
   const target = inputs.find((input) => input.connection_status === CONNECTION.connected);
-  const testType = target?.recorder_status === RECORDER.running ? "record.stop" : "record.start";
+  const testType =
+    target?.recorder_status === RECORDER.running ? COMMAND.recordHubStop : COMMAND.recordHubStart;
 
   const send = useMutation({
     mutationFn: async () => {
@@ -384,6 +559,60 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
           {lastTick ? <FreshnessIndicator updatedAt={lastTick} /> : null}
         </div>
         {tickError ? <FormError>{t("sim.tickError")}</FormError> : null}
+        {mute ? <p className="text-sm text-text-muted">{t("sim.paused.mute")}</p> : null}
+      </Panel>
+
+      <Panel title={t("sim.faults")} description={t("sim.faults.body")}>
+        <div className="grid gap-2">
+          <h3 className="text-sm font-semibold">{t("sim.faults.hub")}</h3>
+          <ul className="grid grid-cols-1 gap-2">
+            {hubFaults.map(({ kind, label }) => {
+              const active = kind === "mute" ? mute : hubFault === kind;
+              return (
+                <FaultSwitch
+                  key={kind}
+                  label={t(label)}
+                  active={active}
+                  onToggle={() => {
+                    if (kind === "mute") setMute(!active);
+                    else setHubFault(active ? null : kind);
+                  }}
+                />
+              );
+            })}
+          </ul>
+        </div>
+        <div className="grid gap-2">
+          <h3 className="text-sm font-semibold">{t("sim.faults.input")}</h3>
+          <div className="grid gap-1">
+            <label htmlFor="sim-fault-input" className="text-xs font-medium text-text-muted">
+              {t("sim.faults.pick")}
+            </label>
+            <select
+              id="sim-fault-input"
+              value={selectedFaultInput}
+              onChange={(event) => setFaultInput(event.target.value)}
+              className="focus-ring min-h-11 max-w-full rounded-button border border-line bg-surface px-3 text-sm font-semibold text-text"
+            >
+              {inputs.map((input) => (
+                <option key={input.id} value={input.id}>
+                  {input.hub_index} · {input.display_name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <ul className="grid grid-cols-1 gap-2">
+            {inputFaultKinds.map(({ kind, label }) => (
+              <FaultSwitch
+                key={kind}
+                label={t(label)}
+                active={inputFaults[selectedFaultInput]?.[kind] === true}
+                disabled={!selectedFaultInput}
+                onToggle={() => toggleInputFault(kind)}
+              />
+            ))}
+          </ul>
+        </div>
       </Panel>
 
       <Panel title={t("sim.inputs", { count: inputs.length })}>

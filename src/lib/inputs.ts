@@ -108,6 +108,8 @@ export type HubLinkState =
   /** No Agent ever reported for this StreamHub. */
   | "not_installed"
   | "agent_unreachable"
+  /** The Agent reported but has not completed its first poll of StreamHub yet. */
+  | "agent_starting"
   /** The Agent is alive but its polls of StreamHub do not succeed. */
   | "hub_unreachable"
   /** The Agent is alive but StreamHub refuses its API key. */
@@ -148,6 +150,9 @@ export function hubLink(agent: AgentPulse | undefined, now: number): HubLink {
   if (!agent || lastSeenAt === null) return { state: "not_installed", dataAt, lastSeenAt: null };
   if (dataAt !== null && !isStale(dataAt, now)) return { state: "ok", dataAt, lastSeenAt };
   if (isStale(lastSeenAt, now)) return { state: "agent_unreachable", dataAt, lastSeenAt };
+  if (dataAt === null && agent.hub_status === null) {
+    return { state: "agent_starting", dataAt, lastSeenAt };
+  }
   return {
     state: agent.hub_status === "auth_error" ? "hub_auth_error" : "hub_unreachable",
     dataAt,

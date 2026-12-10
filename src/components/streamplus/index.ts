@@ -21,3 +21,7 @@ export { QualityLight } from "./quality-light";
 export { RecordingMark } from "./recording-mark";
 export { AgentSetupNotice, type SetupHub } from "./agent-setup-notice";
 export { StaleNote, type StaleNoteProps } from "./stale-note";
+export { CommandButton, type CommandButtonProps } from "./command-button";
+export { CommandStatusRow, type CommandStatusRowProps } from "./command-status";
+export { LinkChart, type LinkChartProps } from "./link-chart";
+export { ParamSlider, type ParamSliderProps } from "./param-slider";

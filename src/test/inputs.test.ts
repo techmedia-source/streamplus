@@ -119,6 +119,12 @@ describe("Agent and data age", () => {
     expect(hubLink(agent(1_000, null, "unreachable"), now).state).toBe("hub_unreachable");
   });
 
+  it("says the Agent is starting when it reported but has not polled StreamHub yet", () => {
+    expect(hubLink(agent(1_000, null, null), now).state).toBe("agent_starting");
+    // Silent before its first poll: it is unreachable, not starting.
+    expect(hubLink(agent(30_000, null, null), now).state).toBe("agent_unreachable");
+  });
+
   it("says the Agent is unreachable when the Agent itself went silent", () => {
     expect(hubLink(agent(30_000, 30_000), now).state).toBe("agent_unreachable");
     expect(hubLink(agent(30_000, 30_000, "unreachable"), now).state).toBe("agent_unreachable");

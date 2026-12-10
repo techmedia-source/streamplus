@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDashed, OctagonAlert, TriangleAlert, X } from "lucide-react";
+import { CircleCheck, CircleDashed, OctagonAlert, Radio, TriangleAlert, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -7,6 +7,7 @@ import {
   activeLinkCount,
   totalRxBitrate,
   videoFormatLabel,
+  type AudioLevel,
   type InputState,
 } from "@/contracts/agent-contract";
 import { formatBitrate } from "@/lib/format";
@@ -20,6 +21,7 @@ import { InputPreview } from "./input-preview";
 import { InputStageBadge } from "./input-stage-badge";
 import { QualityLight } from "./quality-light";
 import { StaleNote } from "./stale-note";
+import { VuMeter } from "./vu-meter";
 
 export interface InputDetailProps {
   name: string;
@@ -30,6 +32,12 @@ export interface InputDetailProps {
   quality: Quality | null;
   recording: RecordingState;
   previewSrc: string | null;
+  /** The preview is the live feed of the detail, not the periodic thumbnail. */
+  previewLive?: boolean | undefined;
+  /** Audio level of each channel from the live preview; omit to hide the meters. */
+  audioLevels?: readonly AudioLevel[] | undefined;
+  /** Charts of the links over the last minutes. */
+  chart?: ReactNode;
   message?: string | null | undefined;
   /** `inputs.state`, in the shape of the Agent contract. */
   state: InputState;
@@ -82,7 +90,7 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
 
 /**
  * Detail of one input: the same component fills the right-hand panel on desktop and the detail
- * screen on the phone. Read-only; the commands area is a slot.
+ * screen on the phone. It only shows data: commands and charts arrive through slots.
  */
 export function InputDetail({
   name,
@@ -93,6 +101,9 @@ export function InputDetail({
   quality,
   recording,
   previewSrc,
+  previewLive = false,
+  audioLevels,
+  chart,
   message,
   state,
   thresholds,
@@ -147,7 +158,20 @@ export function InputDetail({
         ) : null}
       </header>
 
-      <InputPreview src={previewSrc} name={name} stage={stage} leaving={leaving} stale={stale} />
+      <div className="grid gap-2">
+        <InputPreview src={previewSrc} name={name} stage={stage} leaving={leaving} stale={stale} />
+        {previewLive ? (
+          <p className="inline-flex items-center gap-1.5 text-xs font-medium text-text-muted">
+            <Radio aria-hidden="true" className="size-3.5 shrink-0 text-info" />
+            {t("preview.live")}
+          </p>
+        ) : null}
+        {audioLevels === undefined ? null : audioLevels.length > 0 ? (
+          <VuMeter levels={audioLevels.map((level) => level.peak)} stale={stale} />
+        ) : (
+          <p className="text-xs text-text-muted">{t("detail.audio.none")}</p>
+        )}
+      </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <InputStageBadge stage={stage} leaving={leaving} stale={stale} />
@@ -179,9 +203,7 @@ export function InputDetail({
         </p>
       ) : null}
 
-      <Section title={t("detail.commands")}>
-        {commands ?? <p className="text-sm text-text-muted">{t("detail.commands.empty")}</p>}
-      </Section>
+      {commands ? <Section title={t("detail.commands")}>{commands}</Section> : null}
 
       <Section title={t("detail.stream")}>
         <dl className="grid gap-1.5">
@@ -232,6 +254,49 @@ export function InputDetail({
           />
         </dl>
       </Section>
+
+      {liveInfo ? (
+        <Section title={t("detail.liveParams")}>
+          <dl className="grid gap-1.5">
+            <Fact label={t("detail.bitrateMode")} value={liveInfo.videoBitrateMode ?? dash} />
+            <Fact
+              label={t("detail.cappedBitrate")}
+              value={
+                liveInfo.videoCappedBitrate !== undefined
+                  ? formatBitrate(liveInfo.videoCappedBitrate, localeTag)
+                  : dash
+              }
+            />
+            <Fact
+              label={t("detail.bitrateRange")}
+              value={
+                liveInfo.videoMinBitrate !== undefined && liveInfo.videoMaxBitrate !== undefined
+                  ? t("detail.range", {
+                      min: formatBitrate(liveInfo.videoMinBitrate, localeTag),
+                      max: formatBitrate(liveInfo.videoMaxBitrate, localeTag),
+                    })
+                  : dash
+              }
+            />
+            <Fact
+              label={t("detail.latencyRange")}
+              value={
+                liveInfo.liveMinLatency !== undefined && liveInfo.liveMaxLatency !== undefined
+                  ? t("detail.range", {
+                      min: t("input.latency", { ms: number(liveInfo.liveMinLatency, 0) }),
+                      max: t("input.latency", { ms: number(liveInfo.liveMaxLatency, 0) }),
+                    })
+                  : dash
+              }
+            />
+            <Fact label={t("detail.videoInput")} value={liveInfo.videoInput ?? dash} />
+            <Fact label={t("detail.audioMode")} value={liveInfo.audioChannelMode ?? dash} />
+            <Fact label={t("detail.profile")} value={liveInfo.liveProfileID ?? dash} />
+          </dl>
+        </Section>
+      ) : null}
+
+      {chart ? <Section title={t("detail.chart")}>{chart}</Section> : null}
 
       {links.length > 0 ? (
         <Section title={t("detail.linkList")}>

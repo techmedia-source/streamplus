@@ -99,14 +99,33 @@ export interface LossReading {
   rx_lost_packets: number;
 }
 
-/** What the Agent adds to the StreamHub data. */
+/** Grade of a contribution, also stored in the `inputs.quality` column. */
+export type QualityClass = "good" | "warn" | "bad";
+
+/**
+ * What the Agent adds to the StreamHub data. The readings of the 10-second window stay in the
+ * Agent's memory: only the computed residual loss and the quality class are written here.
+ */
 export interface AgentState {
   /** Links carrying data when the live started; null while there is no live. */
   links_at_start: number | null;
   /** Residual loss in percent over the last 10 seconds; null when no interval is usable. */
   residual_loss_pct: number | null;
-  /** Readings of the current window. An Agent that keeps them in memory may omit this. */
-  loss_readings?: LossReading[];
+  /** Quality class computed by the Agent; null while the unit is not connected. */
+  quality: QualityClass | null;
+}
+
+/** `inputs.state` is written when the quality class changes, otherwise at most this often. */
+export const STATE_WRITE_INTERVAL_MS = 5_000;
+
+/** Whether `inputs.state` is due: the class changed, or the last write is at least 5 s old. */
+export function shouldWriteState(
+  written: { quality: QualityClass | null; at: number } | null,
+  quality: QualityClass | null,
+  now: number,
+): boolean {
+  if (!written) return true;
+  return written.quality !== quality || now - written.at >= STATE_WRITE_INTERVAL_MS;
 }
 
 export interface InputState {
@@ -121,7 +140,7 @@ export const EMPTY_INPUT_STATE: InputState = {
   liveInfo: null,
   links: [],
   streamStats: null,
-  agent: { links_at_start: null, residual_loss_pct: null },
+  agent: { links_at_start: null, residual_loss_pct: null, quality: null },
 };
 
 /** Sum of the `ip` group counters at one poll; null when StreamHub gave none. */
@@ -299,14 +318,7 @@ export function parseInputState(value: unknown): InputState {
   }
 
   const rawAgent = record(source["agent"]) ?? {};
-  const readings = list(rawAgent["loss_readings"]).flatMap((raw): LossReading[] => {
-    const ts = num(raw["ts"]);
-    const packets = num(raw["rx_packets"]);
-    const lost = num(raw["rx_lost_packets"]);
-    return ts === null || packets === null || lost === null
-      ? []
-      : [{ ts, rx_packets: packets, rx_lost_packets: lost }];
-  });
+  const rawQuality = rawAgent["quality"];
 
   return {
     liveInfo,
@@ -315,7 +327,66 @@ export function parseInputState(value: unknown): InputState {
     agent: {
       links_at_start: num(rawAgent["links_at_start"]),
       residual_loss_pct: num(rawAgent["residual_loss_pct"]),
-      ...(readings.length > 0 ? { loss_readings: readings } : {}),
+      quality: rawQuality === "good" || rawQuality === "warn" || rawQuality === "bad" ? rawQuality : null,
     },
   };
 }
+
+/**
+ * Live preview of an input, sent by the Agent on the private Realtime Broadcast topic
+ * `preview:{input_id}` while a watch session is open on that input.
+ */
+export const PREVIEW_EVENT = "frame";
+export function previewTopic(inputId: string): string {
+  return `preview:${inputId}`;
+}
+
+/** One entry of `audioLevels` of GET /inputs/{id}/preview: dB from 0 down to -50. */
+export interface AudioLevel {
+  peak: number;
+  decay: number;
+}
+
+export interface PreviewFrame {
+  /** JPEG image, base64 without the data-URL prefix (`thumbnail` of GET /inputs/{id}/preview). */
+  jpeg_base64: string;
+  /** One entry per audio channel. */
+  audio_levels: AudioLevel[];
+}
+
+export function parsePreviewFrame(value: unknown): PreviewFrame | null {
+  const source = record(value);
+  if (!source || typeof source["jpeg_base64"] !== "string" || source["jpeg_base64"] === "") {
+    return null;
+  }
+  const audio_levels = list(source["audio_levels"]).flatMap((raw): AudioLevel[] => {
+    const peak = num(raw["peak"]);
+    const decay = num(raw["decay"]);
+    return peak === null || decay === null ? [] : [{ peak, decay }];
+  });
+  return { jpeg_base64: source["jpeg_base64"], audio_levels };
+}
+
+/**
+ * Commands the app writes to `commands.type`, with the StreamHub call the Agent makes for each.
+ * Latency and bitrate carry `params = { value }` (ms, kbit/s), as the API body does.
+ */
+export const COMMAND = {
+  /** GET /inputs/{id}/live/start */
+  liveStart: "live.start",
+  /** GET /inputs/{id}/live/stop */
+  liveStop: "live.stop",
+  /** POST /inputs/{id}/live/latency */
+  liveSetLatency: "live.set_latency",
+  /** POST /inputs/{id}/live/bitrate */
+  liveSetBitrate: "live.set_bitrate",
+  /** GET /inputs/{id}/record/start: recording on the field unit. */
+  recordUnitStart: "record.start",
+  /** GET /inputs/{id}/record/stop */
+  recordUnitStop: "record.stop",
+  /** GET /inputs/{id}/streamhubRecord/start: recording on StreamHub. */
+  recordHubStart: "record.streamhub_start",
+  /** GET /inputs/{id}/streamhubRecord/stop */
+  recordHubStop: "record.streamhub_stop",
+} as const;
+export type CommandType = (typeof COMMAND)[keyof typeof COMMAND];

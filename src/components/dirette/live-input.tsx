@@ -1,4 +1,5 @@
-import { InputDetail, InputTile } from "@/components/streamplus";
+import { useAccess } from "@/components/account/access-context";
+import { InputDetail, InputTile, LinkChart } from "@/components/streamplus";
 import { parseInputState } from "@/contracts/agent-contract";
 import {
   inputName,
@@ -9,9 +10,17 @@ import {
   recordingState,
   type HubLink,
 } from "@/lib/inputs";
-import { useInputPreview, useQualityThresholds, type InputRow } from "@/lib/live-data";
+import { useI18n } from "@/i18n";
+import { isLiveFrameFresh, useLinkSeries, useLivePreview, useWatchSession } from "@/lib/input-live";
+import {
+  useInputPreview,
+  useMyInputs,
+  useQualityThresholds,
+  type InputRow,
+} from "@/lib/live-data";
 
 import { InstallLink, useCanInstallAgent } from "./hub-notices";
+import { InputCommands } from "./input-commands";
 
 /** What an input shows when its StreamHub has no known link (it should not happen). */
 const NO_LINK: HubLink = { state: "not_installed", dataAt: null, lastSeenAt: null };
@@ -89,21 +98,72 @@ export function LiveInputDetail({
   now: number;
   onClose?: (() => void) | undefined;
 }) {
-  const previewSrc = usePreview(input, now);
+  const { t, localeTag } = useI18n();
+  const { current, userId } = useAccess();
+  const thumbnail = usePreview(input, now);
   const thresholds = useQualityThresholds(input.org_id);
   const canInstall = useCanInstallAgent();
+  const mine = useMyInputs(input.org_id, userId);
+  const state = parseInputState(input.state);
+  const stage = inputStage(input);
+  const recording = recordingState(input.recorder_status);
+
+  // Somebody is watching: the Agent sends the live preview only while this session is open.
+  useWatchSession(input.id, userId);
+  const frame = useLivePreview(input.id);
+  const live = frame !== null && isLiveFrameFresh(frame.receivedAt, now);
+  const { series } = useLinkSeries(input.id, now);
+  const stale = link.state !== "ok";
+  const number = (value: number) => new Intl.NumberFormat(localeTag).format(value);
+  const chartNow = Math.floor(now / 5_000) * 5_000 + 5_000;
+
   return (
     <InputDetail
       name={inputName(input)}
       slot={inputSlot(input.hub_index)}
       hubName={hubName}
-      stage={inputStage(input)}
+      stage={stage}
       leaving={isLeaving(input)}
       quality={input.quality}
-      recording={recordingState(input.recorder_status)}
-      previewSrc={previewSrc}
+      recording={recording}
+      previewSrc={live ? frame.src : thumbnail}
+      previewLive={live}
+      audioLevels={live ? frame.audioLevels : stage === "free" ? undefined : []}
       message={input.message}
-      state={parseInputState(input.state)}
+      state={state}
+      commands={
+        <InputCommands
+          input={input}
+          stage={stage}
+          recording={recording}
+          liveInfo={state.liveInfo}
+          role={current?.role}
+          assigned={mine.has(input.id)}
+          now={now}
+        />
+      }
+      chart={
+        <div className="grid gap-4">
+          <LinkChart
+            title={t("chart.rtt")}
+            metric="rtt"
+            series={series}
+            now={chartNow}
+            floor={200}
+            format={(value) => t("unit.ms", { value: number(value) })}
+            stale={stale}
+          />
+          <LinkChart
+            title={t("chart.loss")}
+            metric="loss"
+            series={series}
+            now={chartNow}
+            floor={5}
+            format={(value) => `${number(value)}%`}
+            stale={stale}
+          />
+        </div>
+      }
       thresholds={thresholds}
       product={input.product}
       firmware={input.firmware}

@@ -2,21 +2,26 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database, Json } from "@/integrations/supabase/types";
 
-import { activeLinkCount, parseInputState } from "@/contracts/agent-contract";
+import {
+  activeLinkCount,
+  parseInputState,
+  type PreviewFrame,
+} from "@/contracts/agent-contract";
 
 import { isPreviewHost } from "./environment";
 import { PREVIEW_BUCKET, previewPath } from "./inputs";
-import { thresholdsFrom } from "./quality";
 import {
   commandEffect,
   isCommandDue,
   seedInputs,
   seedOutputs,
   SIM_COMMAND_DELAY_MS,
+  SIM_HUB_ERRORS,
   SIM_SAMPLE_RETENTION_MS,
-  stepInput,
   wantsPreview,
-  type SimInput,
+  type SimHubFault,
+  type SimSample,
+  type SimUpdate,
 } from "./simulator";
 
 type Client = SupabaseClient<Database>;
@@ -85,118 +90,148 @@ export async function removeSimulatedHub(orgId: string): Promise<boolean> {
   return true;
 }
 
-async function completeDueCommands(db: Client, hubId: string, onlyId?: string): Promise<number> {
-  let query = db
+/**
+ * Settles one command of the fake StreamHub once it has waited the simulator's delay: done with
+ * its effect on the input, or failed with an error while StreamHub is made not to answer.
+ */
+export async function settleSimulatedCommand(
+  orgId: string,
+  commandId: string,
+  hubFault: SimHubFault | null,
+): Promise<boolean> {
+  const db = await admin();
+  const hubId = await findHub(db, orgId);
+  if (!hubId) return false;
+  const found = await db
     .from("commands")
-    .select("id, input_id, type, created_at")
+    .select("id, input_id, type, params, created_at")
     .eq("streamhub_id", hubId)
-    .eq("status", "queued");
-  if (onlyId) query = query.eq("id", onlyId);
-  const queued = await query;
-  if (queued.error) throw new Error(queued.error.message);
+    .eq("status", "queued")
+    .eq("id", commandId)
+    .maybeSingle();
+  if (found.error) throw new Error(found.error.message);
+  const command = found.data;
+  if (!command) return false;
 
-  let done = 0;
-  for (const command of queued.data) {
-    if (!isCommandDue(new Date(command.created_at).getTime(), Date.now())) continue;
+  const wait = SIM_COMMAND_DELAY_MS - (Date.now() - new Date(command.created_at).getTime());
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+  if (!isCommandDue(new Date(command.created_at).getTime(), Date.now())) return false;
 
-    let effect = {};
-    if (command.input_id) {
-      const input = await db
-        .from("inputs")
-        .select("channel_status, connection_status, recorder_status, state")
-        .eq("id", command.input_id)
-        .maybeSingle();
-      if (input.data) {
-        effect = commandEffect(command.type, {
-          ...input.data,
-          active_links: activeLinkCount(parseInputState(input.data.state).links),
-        });
-      }
-    }
-    const completed = await db.rpc("sim_complete_command", {
+  if (hubFault) {
+    const failed = await db.rpc("sim_fail_command", {
       _hub: hubId,
       _command: command.id,
-      _effect: json(effect),
+      _error: SIM_HUB_ERRORS[hubFault],
     });
-    if (completed.error) throw new Error(completed.error.message);
-    if (completed.data) done += 1;
+    if (failed.error) throw new Error(failed.error.message);
+    return failed.data;
   }
-  return done;
+
+  let effect = {};
+  if (command.input_id) {
+    const input = await db
+      .from("inputs")
+      .select("channel_status, connection_status, recorder_status, state")
+      .eq("id", command.input_id)
+      .maybeSingle();
+    if (input.data) {
+      effect = commandEffect(
+        command.type,
+        { ...input.data, active_links: activeLinkCount(parseInputState(input.data.state).links) },
+        command.params,
+      );
+    }
+  }
+  const completed = await db.rpc("sim_complete_command", {
+    _hub: hubId,
+    _command: command.id,
+    _effect: json(effect),
+  });
+  if (completed.error) throw new Error(completed.error.message);
+  return completed.data;
 }
 
-/** Completes one command of the fake StreamHub once it has waited the simulator's delay. */
-export async function completeSimulatedCommand(orgId: string, commandId: string): Promise<number> {
-  const db = await admin();
-  const hubId = await findHub(db, orgId);
-  if (!hubId) return 0;
-  const first = await completeDueCommands(db, hubId, commandId);
-  if (first > 0) return first;
-  // Called a little early: wait out the rest of the delay once.
-  await new Promise((resolve) => setTimeout(resolve, SIM_COMMAND_DELAY_MS / 2));
-  return completeDueCommands(db, hubId, commandId);
+export interface SimTickPayload {
+  updates: SimUpdate[];
+  samples: SimSample[];
 }
 
-/** One refresh of the fake StreamHub: states, quality, positions, link samples, pending commands. */
-export async function tickSimulatedHub(orgId: string) {
+/**
+ * One refresh of the fake StreamHub, as computed by the open simulator page: the database only
+ * stores it, through `sim_apply_tick`, which refuses a StreamHub that is not simulated and touches
+ * only its inputs.
+ */
+export async function applySimulatedTick(orgId: string, payload: SimTickPayload) {
   const db = await admin();
   const hubId = await findHub(db, orgId);
-  if (!hubId) return { running: false as const, inputs: 0, commands: 0 };
-
-  const commands = await completeDueCommands(db, hubId);
-
-  const [current, settings] = await Promise.all([
-    db.from("inputs").select("*").eq("streamhub_id", hubId).order("hub_index"),
-    db.from("org_quality_settings").select("*").eq("org_id", orgId).maybeSingle(),
-  ]);
-  if (current.error) throw new Error(current.error.message);
-  if (settings.error) throw new Error(settings.error.message);
-  const thresholds = thresholdsFrom(settings.data);
-
-  const now = Date.now();
-  const stepped = current.data.map((row) => ({
-    id: row.id,
-    next: stepInput(
-      { ...(row as unknown as SimInput), state: parseInputState(row.state) },
-      Math.random,
-      thresholds,
-      now,
-    ),
-  }));
+  if (!hubId) return { running: false as const, inputs: 0 };
 
   const applied = await db.rpc("sim_apply_tick", {
     _hub: hubId,
     _inputs: json(
-      stepped.map(({ id, next }) => ({
-        id,
-        channel_status: next.channel_status,
-        connection_status: next.connection_status,
-        recorder_status: next.recorder_status,
-        lat: next.lat,
-        lon: next.lon,
-        message: next.message,
-        mission_id: next.mission_id,
-        quality: next.quality,
-        state: next.state,
+      payload.updates.map(({ state, ...update }) => ({
+        ...update,
+        // Whatever the page sent is stored only in the shape of the Agent contract.
+        ...(state === undefined ? {} : { state: parseInputState(state) }),
       })),
     ),
-    _samples: json(
-      stepped.flatMap(({ id, next }) =>
-        next.state.links
-          .filter((link) => link.rx_bitrate > 0)
-          .map((link) => ({
-            input_id: id,
-            link_name: link.name,
-            rx_kbps: link.rx_bitrate,
-            rtt_ms: link.rtt,
-            loss_pct: link.rx_percent_lost,
-          })),
-      ),
-    ),
+    _samples: json(payload.samples),
     _retention_seconds: SIM_SAMPLE_RETENTION_MS / 1000,
   });
   if (applied.error) throw new Error(applied.error.message);
+  return { running: true as const, inputs: applied.data };
+}
 
-  return { running: true as const, inputs: applied.data, commands };
+/** A cycle in which the fake Agent is alive but the fake StreamHub does not answer it. */
+export async function reportSimulatedHubFault(orgId: string, fault: SimHubFault) {
+  const db = await admin();
+  const hubId = await findHub(db, orgId);
+  if (!hubId) return { running: false as const };
+  const { error } = await db.rpc("sim_report_hub", {
+    _hub: hubId,
+    _status: fault,
+    _error: SIM_HUB_ERRORS[fault],
+  });
+  if (error) throw new Error(error.message);
+  return { running: true as const };
+}
+
+/**
+ * Broadcasts fake live preview frames on `preview:{input_id}` and tells the page which inputs are
+ * being watched now, so that it draws frames only for those. `sim_send_preview` refuses real
+ * StreamHubs and inputs nobody is watching.
+ */
+export async function sendSimulatedFrames(
+  orgId: string,
+  frames: { inputId: string; frame: PreviewFrame }[],
+): Promise<{ sent: number; watched: string[] }> {
+  const db = await admin();
+  const hubId = await findHub(db, orgId);
+  if (!hubId) return { sent: 0, watched: [] };
+
+  let sent = 0;
+  for (const { inputId, frame } of frames) {
+    if (frame.jpeg_base64.length > MAX_PREVIEW_BYTES * 1.4) continue;
+    const { data, error } = await db.rpc("sim_send_preview", {
+      _hub: hubId,
+      _input: inputId,
+      _payload: json(frame),
+    });
+    if (error) throw new Error(error.message);
+    if (data) sent += 1;
+  }
+
+  const inputs = await db.from("inputs").select("id").eq("streamhub_id", hubId);
+  if (inputs.error) throw new Error(inputs.error.message);
+  const ids = inputs.data.map((input) => input.id);
+  if (ids.length === 0) return { sent, watched: [] };
+  const sessions = await db
+    .from("watch_sessions")
+    .select("input_id")
+    .in("input_id", ids)
+    .gt("expires_at", new Date().toISOString());
+  if (sessions.error) throw new Error(sessions.error.message);
+  return { sent, watched: [...new Set(sessions.data.map((session) => session.input_id))] };
 }
 
 /** Largest fake preview accepted, in bytes. */

@@ -19,19 +19,24 @@ const peakWidth = 100 - nominalWidth - hotWidth;
 const scaleMarks = [VU_MIN_DB, VU_NOMINAL_DB, VU_PEAK_DB, VU_MAX_DB];
 
 export interface VuMeterProps {
-  /** Levels in dBFS, one per channel. */
-  left: number;
-  right: number;
+  /** Levels in dBFS of a stereo pair. */
+  left?: number;
+  right?: number;
+  /** Levels in dBFS, one per channel, when the source is not a plain stereo pair. */
+  levels?: readonly number[] | undefined;
   stale?: boolean | undefined;
   className?: string | undefined;
 }
 
-/** Stereo level meter: nominal below -18 dBFS, hot up to -6, peak above. Peak held 1.5 s. */
-export function VuMeter({ left, right, stale = false, className }: VuMeterProps) {
+/** Level meter, one bar per channel: nominal below -18 dBFS, hot up to -6, peak above. Peak held 1.5 s. */
+export function VuMeter({ left, right, levels, stale = false, className }: VuMeterProps) {
+  const values = levels ?? [left ?? VU_MIN_DB, right ?? VU_MIN_DB];
+  const names = values.length === 2 ? ["L", "R"] : values.map((_, index) => String(index + 1));
   return (
     <div className={cn("grid gap-2", className)}>
-      <VuChannel channel="L" level={left} stale={stale} />
-      <VuChannel channel="R" level={right} stale={stale} />
+      {values.map((level, index) => (
+        <VuChannel key={index} channel={names[index] ?? ""} level={level} stale={stale} />
+      ))}
       <div className="grid grid-cols-[1rem_minmax(0,1fr)_5.5rem] gap-2">
         <span />
         <div aria-hidden="true" className="relative h-4">
