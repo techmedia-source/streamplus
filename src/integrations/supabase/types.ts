@@ -14,6 +14,101 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_auth_failures: {
+        Row: {
+          created_at: string
+          id: number
+          ip: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          ip: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          ip?: string
+        }
+        Relationships: []
+      }
+      agent_events: {
+        Row: {
+          agent_id: string | null
+          alert_id: string | null
+          created_at: string
+          event: string
+          id: string
+          input_id: string | null
+          org_id: string
+          payload: NonNullable<Json>
+          resolved_count: number
+          streamhub_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          agent_id?: string | null
+          alert_id?: string | null
+          created_at?: string
+          event: string
+          id?: string
+          input_id?: string | null
+          org_id: string
+          payload?: NonNullable<Json>
+          resolved_count?: number
+          streamhub_id: string
+        }
+        Update: {
+          agent_id?: string | null
+          alert_id?: string | null
+          created_at?: string
+          event?: string
+          id?: string
+          input_id?: string | null
+          org_id?: string
+          payload?: NonNullable<Json>
+          resolved_count?: number
+          streamhub_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_events_alert_id_fkey"
+            columns: ["alert_id"]
+            isOneToOne: false
+            referencedRelation: "alerts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_events_input_id_fkey"
+            columns: ["input_id"]
+            isOneToOne: false
+            referencedRelation: "inputs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_events_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_events_streamhub_id_fkey"
+            columns: ["streamhub_id"]
+            isOneToOne: false
+            referencedRelation: "streamhubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agents: {
         Row: {
           hub_last_error: string | null
@@ -22,6 +117,7 @@ export type Database = {
           last_poll_at: string | null
           last_seen_at: string | null
           org_id: string
+          revoked_at: string | null
           status: string
           streamhub_id: string
           token_hash: string
@@ -35,6 +131,7 @@ export type Database = {
           last_poll_at?: string | null
           last_seen_at?: string | null
           org_id: string
+          revoked_at?: string | null
           status?: string
           streamhub_id: string
           token_hash: string
@@ -47,6 +144,7 @@ export type Database = {
           last_poll_at?: string | null
           last_seen_at?: string | null
           org_id?: string
+          revoked_at?: string | null
           status?: string
           streamhub_id?: string
           token_hash?: string
@@ -137,7 +235,13 @@ export type Database = {
           opened_at: string
           org_id: string
           payload: NonNullable<Json>
+          push_notified_count: number | null
+          push_recipient_count: number | null
+          push_retries: number
+          push_sent_at: string | null
           resolved_at: string | null
+          resolved_by: string | null
+          resolved_by_name: string | null
           rule_id: string | null
           streamhub_id: string | null
           streamhub_label: string | null
@@ -157,7 +261,13 @@ export type Database = {
           opened_at?: string
           org_id: string
           payload?: NonNullable<Json>
+          push_notified_count?: number | null
+          push_recipient_count?: number | null
+          push_retries?: number
+          push_sent_at?: string | null
           resolved_at?: string | null
+          resolved_by?: string | null
+          resolved_by_name?: string | null
           rule_id?: string | null
           streamhub_id?: string | null
           streamhub_label?: string | null
@@ -176,7 +286,13 @@ export type Database = {
           opened_at?: string
           org_id?: string
           payload?: NonNullable<Json>
+          push_notified_count?: number | null
+          push_recipient_count?: number | null
+          push_retries?: number
+          push_sent_at?: string | null
           resolved_at?: string | null
+          resolved_by?: string | null
+          resolved_by_name?: string | null
           rule_id?: string | null
           streamhub_id?: string | null
           streamhub_label?: string | null
@@ -872,6 +988,15 @@ export type Database = {
     Functions: {
       accept_invitation: { Args: { _token: string }; Returns: string }
       acknowledge_alert: { Args: { _id: string }; Returns: undefined }
+      agent_report_event: {
+        Args: {
+          _event: string
+          _input?: string
+          _payload?: Json
+          _token: string
+        }
+        Returns: Json
+      }
       can_assign_role: {
         Args: {
           _actor: Database["public"]["Enums"]["org_role"]
@@ -917,6 +1042,7 @@ export type Database = {
           subscription_id: string
         }[]
       }
+      close_alert: { Args: { _id: string }; Returns: undefined }
       command_read_scope: { Args: { _org: string }; Returns: string }
       create_invitation: {
         Args: {
@@ -1004,6 +1130,10 @@ export type Database = {
         }
         Returns: string
       }
+      report_alert_push: {
+        Args: { _alert: string; _notified: number; _recipients: number }
+        Returns: undefined
+      }
       request_organization_deletion: {
         Args: { _name: string; _org: string }
         Returns: string
@@ -1051,6 +1181,10 @@ export type Database = {
         Returns: boolean
       }
       sim_remove_hub: { Args: { _hub: string }; Returns: boolean }
+      sim_report_event: {
+        Args: { _event: string; _hub: string; _input: string; _payload: Json }
+        Returns: Json
+      }
       sim_report_hub: {
         Args: {
           _error: string
