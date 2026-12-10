@@ -26,3 +26,9 @@ Fatto: "Agent in avvio" con hub_status vuoto; guasti del simulatore con "riprist
 - [ ] Verificare con lo StreamHub vero a quale registrazione (unità o StreamHub) si riferisce lo stato riportato per un ingresso: oggi si assume StreamHub.
 - [ ] Stato "scaduto" scritto nel database: oggi l'app lo ricava dall'ora di scadenza; l'Agent vero (o un compito del database) dovrà marcarlo.
 - [ ] Simulatore: lo stato "in esecuzione" non viene simulato (i comandi passano da in coda a fatto o fallito).
+
+In attesa del "procedi" dell'utente (prompt 5):
+
+- [ ] Schermata Regia: matrice ingressi attivi × uscite per kind, foglio di conferma, comandi route.sdi e route.ip, uscite bloccate con lucchetto, solo owner, admin e regia; colonne NDI in sola lettura con "comando non ancora disponibile" (route.ndi dopo la verifica sull'apparato reale).
+- [ ] Registro in Altro: lista dei comandi con filtri ed esportazione CSV, immutabile; nella RLS owner, admin e regia vedono tutto, gli operatori solo i propri comandi, i viewer nulla.
+- [ ] Simulatore: uscite NDI e IP, una uscita bloccata, effetto dei comandi route.*.
