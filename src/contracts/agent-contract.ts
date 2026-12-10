@@ -409,3 +409,37 @@ export function parseRouteParams(value: unknown): RouteParams | null {
   const id = (value as Record<string, unknown>)["output_id"];
   return typeof id === "string" && id.length > 0 ? { output_id: id } : null;
 }
+
+/**
+ * How the Agent reports an alert event. It never holds the service role key: it calls the
+ * database function `agent_report_event` with the project's publishable key and its own token
+ * (compared through its SHA-256 hash, `agents.token_hash`; refused as soon as `agents.revoked_at`
+ * is set). The function stores a row of `agent_events`, where the rule is evaluated.
+ *
+ *   POST {SUPABASE_URL}/rest/v1/rpc/agent_report_event
+ *   { "_token": "...", "_event": "loss.high", "_input": "<inputs.id>", "_payload": { ... } }
+ *
+ * Answer: `{ ok: true, event_id, alert_id, resolved }` or `{ ok: false, error }` with
+ * `unauthorized`, `rate_limited`, `invalid_event`, `invalid_payload` or `forbidden` (an input or
+ * output of another StreamHub).
+ */
+export const AGENT_REPORT_EVENT_RPC = "agent_report_event";
+
+/** Events the Agent may report; `agent.offline` and `command.no_response` come from the database. */
+export const AGENT_EVENT_TYPES = ["live.dropped", "unit.disconnected", "loss.high", "output.error"] as const;
+export type AgentEventType = (typeof AGENT_EVENT_TYPES)[number];
+
+/** Frequency limits of `agent_report_event`, per minute. To be tuned in the pilot. */
+export const AGENT_EVENTS_PER_MINUTE = 120;
+export const AGENT_WRONG_TOKENS_PER_MINUTE = 10;
+
+export interface AgentEventPayload {
+  /** The condition ended: the open alert of that subject closes. */
+  resolved?: true;
+  /** Subject when it is not an input: the id of an output of the Agent's StreamHub. */
+  key?: string;
+  /** What the rule's threshold reads, e.g. the loss in percent. */
+  value?: number;
+  /** What the rule's duration reads: seconds the condition has lasted. */
+  duration_s?: number;
+}

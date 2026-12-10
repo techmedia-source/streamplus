@@ -48,9 +48,19 @@ describe("living logo", () => {
     });
   });
 
-  it("turns grey as soon as one StreamHub has stale data", () => {
-    const mixed = brandState(["a", "b"], [input("a", "live"), input("b", "connected")], (id) => id === "b");
-    expect(mixed).toEqual({ dot: "stale", degraded: false });
+  it("turns grey only when every StreamHub has stale data", () => {
+    const inputs = [input("a", "live", "warn"), input("b", "connected")];
+    expect(brandState(["a", "b"], inputs, () => false)).toEqual({ dot: "stale", degraded: false });
+  });
+
+  it("reads the state from the StreamHubs with current data when others are stale", () => {
+    const inputs = [input("a", "live", "warn"), input("b", "connected")];
+    // "a" is stale: its degraded live feed does not count, "b" has an input ready.
+    expect(brandState(["a", "b"], inputs, (id) => id === "b")).toEqual({ dot: "ready", degraded: false });
+    // "b" is stale: the live feed of "a" decides.
+    expect(brandState(["a", "b"], inputs, (id) => id === "a")).toEqual({ dot: "onair", degraded: true });
+    // The current StreamHub has nothing connected: plain logo, not grey.
+    expect(brandState(["a", "b"], [input("a", "live")], (id) => id === "b")).toEqual(BRAND_DEFAULT);
   });
 
   it("stays plain with StreamHubs but nothing connected", () => {

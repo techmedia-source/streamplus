@@ -1,0 +1,1 @@
+revoke execute on function public.agent_report_event(text, text, uuid, jsonb) from authenticated;

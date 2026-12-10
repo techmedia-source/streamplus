@@ -8,7 +8,6 @@ import {
   type PreviewFrame,
 } from "@/contracts/agent-contract";
 
-import { dispatchAlert } from "./alert-dispatch.server";
 import type { AlertEvent } from "./alerts";
 import { isPreviewHost } from "./environment";
 import { PREVIEW_BUCKET, previewPath } from "./inputs";
@@ -189,39 +188,30 @@ export interface SimAlertInput {
 }
 
 /**
- * The fake Agent reports an event, exactly as the real one posts it to `dispatch-alerts`: the
- * database evaluates the rule and opens or closes the alert, then the notifications go out.
- * Only for the simulated StreamHub and its own inputs.
+ * The fake Agent reports an event the way the real one does: a row of `agent_events`, where the
+ * database evaluates the rule and opens or closes the alert. `sim_report_event` refuses a
+ * StreamHub that is not simulated and inputs that are not its own. Notifications are sent by the
+ * `send-push` Edge Function, called by the database webhook on `alerts`.
  */
 export async function raiseSimulatedAlert(orgId: string, alert: SimAlertInput) {
   const db = await admin();
   const hubId = await findHub(db, orgId);
-  if (!hubId) return { opened: false, resolved: 0, notified: 0 };
-  const asserted = await db.rpc("sim_assert_hub", { _hub: hubId });
-  if (asserted.error) throw new Error(asserted.error.message);
-  if (alert.inputId) {
-    const input = await db
-      .from("inputs")
-      .select("id")
-      .eq("id", alert.inputId)
-      .eq("streamhub_id", hubId)
-      .maybeSingle();
-    if (input.error || !input.data) throw new Error("forbidden");
-  }
-  const result = await dispatchAlert(db, {
-    kind: "event",
-    orgId,
-    event: alert.event,
-    inputId: alert.inputId,
-    payload: {
-      streamhub_id: hubId,
+  if (!hubId) return { opened: false, resolved: 0 };
+  const reported = await db.rpc("sim_report_event", {
+    _hub: hubId,
+    _event: alert.event,
+    // The generated types call every argument required; the database accepts none.
+    _input: alert.inputId as string,
+    _payload: {
       ...(alert.inputId ? {} : { key: hubId }),
       ...(alert.resolved ? { resolved: true } : {}),
       ...(alert.value === undefined ? {} : { value: alert.value }),
       ...(alert.durationS === undefined ? {} : { duration_s: alert.durationS }),
     },
   });
-  return { opened: result.opened, resolved: result.resolved, notified: result.notified };
+  if (reported.error) throw new Error(reported.error.message);
+  const result = (reported.data ?? {}) as { alert_id?: string | null; resolved?: number };
+  return { opened: Boolean(result.alert_id), resolved: result.resolved ?? 0 };
 }
 
 export interface SimTickPayload {

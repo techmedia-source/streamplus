@@ -25,10 +25,10 @@ const KNOWN: Record<string, MessageKey> = {
   org_already_suspended: "err.orgSuspended",
   org_not_suspended: "err.generic",
   alert_already_taken: "err.alertTaken",
+  alert_already_closed: "err.alertClosed",
   invalid_subscription: "err.generic",
   push_denied: "push.err.denied",
   push_not_configured: "push.err.notConfigured",
-  push_test_failed: "push.err.test",
   // Sign-in service codes
   invalid_credentials: "err.invalidCredentials",
   weak_password: "err.weakPassword",

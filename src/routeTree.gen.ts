@@ -26,7 +26,6 @@ import { Route as AuthenticatedAltroRegistroRouteImport } from './routes/_authen
 import { Route as AuthenticatedAltroSicurezzaRouteImport } from './routes/_authenticated/altro_.sicurezza'
 import { Route as AuthenticatedAltroSimulatoreRouteImport } from './routes/_authenticated/altro_.simulatore'
 import { Route as AuthenticatedDiretteInputIdRouteImport } from './routes/_authenticated/dirette_.$inputId'
-import { Route as ApiPublicDispatchAlertsRouteImport } from './routes/api/public/dispatch-alerts'
 import { Route as AuthenticatedAltroStreamhubHubIdInstallazioneRouteImport } from './routes/_authenticated/altro_.streamhub.$hubId.installazione'
 
 const IndexRoute = IndexRouteImport.update({
@@ -119,11 +118,6 @@ const AuthenticatedDiretteInputIdRoute =
     path: '/dirette/$inputId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const ApiPublicDispatchAlertsRoute = ApiPublicDispatchAlertsRouteImport.update({
-  id: '/api/public/dispatch-alerts',
-  path: '/api/public/dispatch-alerts',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthenticatedAltroStreamhubHubIdInstallazioneRoute =
   AuthenticatedAltroStreamhubHubIdInstallazioneRouteImport.update({
     id: '/altro_/streamhub/$hubId/installazione',
@@ -148,7 +142,6 @@ export interface FileRoutesByFullPath {
   '/altro/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
   '/altro/simulatore': typeof AuthenticatedAltroSimulatoreRoute
   '/dirette/$inputId': typeof AuthenticatedDiretteInputIdRoute
-  '/api/public/dispatch-alerts': typeof ApiPublicDispatchAlertsRoute
   '/altro/streamhub/$hubId/installazione': typeof AuthenticatedAltroStreamhubHubIdInstallazioneRoute
 }
 export interface FileRoutesByTo {
@@ -168,7 +161,6 @@ export interface FileRoutesByTo {
   '/altro/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
   '/altro/simulatore': typeof AuthenticatedAltroSimulatoreRoute
   '/dirette/$inputId': typeof AuthenticatedDiretteInputIdRoute
-  '/api/public/dispatch-alerts': typeof ApiPublicDispatchAlertsRoute
   '/altro/streamhub/$hubId/installazione': typeof AuthenticatedAltroStreamhubHubIdInstallazioneRoute
 }
 export interface FileRoutesById {
@@ -190,7 +182,6 @@ export interface FileRoutesById {
   '/_authenticated/altro_/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
   '/_authenticated/altro_/simulatore': typeof AuthenticatedAltroSimulatoreRoute
   '/_authenticated/dirette_/$inputId': typeof AuthenticatedDiretteInputIdRoute
-  '/api/public/dispatch-alerts': typeof ApiPublicDispatchAlertsRoute
   '/_authenticated/altro_/streamhub/$hubId/installazione': typeof AuthenticatedAltroStreamhubHubIdInstallazioneRoute
 }
 export interface FileRouteTypes {
@@ -212,7 +203,6 @@ export interface FileRouteTypes {
     | '/altro/sicurezza'
     | '/altro/simulatore'
     | '/dirette/$inputId'
-    | '/api/public/dispatch-alerts'
     | '/altro/streamhub/$hubId/installazione'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -232,7 +222,6 @@ export interface FileRouteTypes {
     | '/altro/sicurezza'
     | '/altro/simulatore'
     | '/dirette/$inputId'
-    | '/api/public/dispatch-alerts'
     | '/altro/streamhub/$hubId/installazione'
   id:
     | '__root__'
@@ -253,7 +242,6 @@ export interface FileRouteTypes {
     | '/_authenticated/altro_/sicurezza'
     | '/_authenticated/altro_/simulatore'
     | '/_authenticated/dirette_/$inputId'
-    | '/api/public/dispatch-alerts'
     | '/_authenticated/altro_/streamhub/$hubId/installazione'
   fileRoutesById: FileRoutesById
 }
@@ -264,7 +252,6 @@ export interface RootRouteChildren {
   CatalogRoute: typeof CatalogRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   InviteTokenRoute: typeof InviteTokenRoute
-  ApiPublicDispatchAlertsRoute: typeof ApiPublicDispatchAlertsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -388,13 +375,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDiretteInputIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/api/public/dispatch-alerts': {
-      id: '/api/public/dispatch-alerts'
-      path: '/api/public/dispatch-alerts'
-      fullPath: '/api/public/dispatch-alerts'
-      preLoaderRoute: typeof ApiPublicDispatchAlertsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_authenticated/altro_/streamhub/$hubId/installazione': {
       id: '/_authenticated/altro_/streamhub/$hubId/installazione'
       path: '/altro/streamhub/$hubId/installazione'
@@ -447,7 +427,6 @@ const rootRouteChildren: RootRouteChildren = {
   CatalogRoute: CatalogRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   InviteTokenRoute: InviteTokenRoute,
-  ApiPublicDispatchAlertsRoute: ApiPublicDispatchAlertsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

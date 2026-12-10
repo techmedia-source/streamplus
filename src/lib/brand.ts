@@ -29,7 +29,8 @@ interface BrandInput {
 
 /**
  * State of the organization shown by the logo: the one rule, in order of priority.
- * 1. Data of any StreamHub is not current: grey.
+ * 1. Data of every StreamHub is not current: grey.
+ * Otherwise only the StreamHubs with current data count:
  * 2. A live feed lost quality: red with the amber arm.
  * 3. A live feed is on air: red.
  * 4. An input is connected and ready: green.
@@ -41,8 +42,8 @@ export function brandState(
   isHubCurrent: (hubId: string) => boolean,
 ): BrandState {
   if (hubIds.length === 0) return BRAND_DEFAULT;
-  if (!hubIds.every(isHubCurrent)) return { dot: "stale", degraded: false };
-  const hubs = new Set(hubIds);
+  const hubs = new Set(hubIds.filter(isHubCurrent));
+  if (hubs.size === 0) return { dot: "stale", degraded: false };
   const stages = inputs.filter((input) => hubs.has(input.streamhub_id)).map((input) => ({
     stage: inputStage(input),
     degraded: input.quality === "warn" || input.quality === "bad",

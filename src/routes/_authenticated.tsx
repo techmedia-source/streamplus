@@ -17,8 +17,8 @@ import { AppShell } from "@/components/shell/app-shell";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/i18n";
 import { accessQueryOptions } from "@/lib/access";
-import { alertBadge } from "@/lib/alerts";
-import { openAlertCount, useAlerts, useAlertsRealtime } from "@/lib/alerts-data";
+import { alertBadge, untakenAlertCount } from "@/lib/alerts";
+import { useAlerts, useAlertsRealtime } from "@/lib/alerts-data";
 import { isOpenWhileSuspended, suspensionView } from "@/lib/org-deletion";
 
 // The one gate of the app. It runs in the browser, where the session lives: nobody reaches a
@@ -94,7 +94,7 @@ function AuthenticatedLayout() {
         headerEnd={<OrgSwitcher />}
         role={current?.role}
         orgId={suspension === "owner" ? undefined : current?.orgId}
-        alarmBadge={alertBadge(openAlertCount(alerts.data))}
+        alarmBadge={alertBadge(untakenAlertCount(alerts.data))}
       >
         {suspension === "owner" && !isOpenWhileSuspended(pathname) ? (
           <SuspendedOwnerPanel />

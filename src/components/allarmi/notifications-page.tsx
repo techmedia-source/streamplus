@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, BellOff, BellRing, CircleCheck, Send, Smartphone, TriangleAlert } from "lucide-react";
+import { ArrowLeft, BellOff, BellRing, CircleCheck, Smartphone, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAccess } from "@/components/account/access-context";
@@ -12,7 +12,7 @@ import { useAlertRules, useToggleAlertRule, type AlertRule } from "@/lib/alerts-
 import { errorKey } from "@/lib/errors";
 import { IOS_PUSH_MIN_VERSION, pushAvailability, type PushAvailability } from "@/lib/push";
 import { currentPushEndpoint, disablePush, enablePush, readPushEnvironment } from "@/lib/push-device";
-import { getPushPublicKey, sendTestPush } from "@/lib/push.functions";
+import { getPushPublicKey } from "@/lib/push.functions";
 import { canManageMembers } from "@/lib/roles";
 
 const deviceKey = ["push-device"] as const;
@@ -53,12 +53,11 @@ export function NotificationsPage() {
   );
 }
 
-/** Notifications on this device: on, off, and a test. */
+/** Notifications on this device: on or off. */
 function DevicePanel() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const fetchKey = useServerFn(getPushPublicKey);
-  const test = useServerFn(sendTestPush);
 
   const device = useQuery({
     queryKey: deviceKey,
@@ -87,14 +86,6 @@ function DevicePanel() {
     onError: (error) => toast.error(t(errorKey(error))),
     onSettled: refresh,
   });
-  const sendTest = useMutation({
-    mutationFn: async (endpoint: string) => {
-      const { sent } = await test({ data: { endpoint } });
-      if (!sent) throw { code: "push_test_failed" };
-    },
-    onSuccess: () => toast.success(t("push.test.sent")),
-    onError: (error) => toast.error(t(errorKey(error))),
-  });
 
   const state = device.data;
   return (
@@ -117,14 +108,6 @@ function DevicePanel() {
             {t("push.state.on")}
           </p>
           <div className="flex flex-wrap gap-2">
-            <ActionButton
-              tone="secondary"
-              pending={sendTest.isPending}
-              onClick={() => state.endpoint && sendTest.mutate(state.endpoint)}
-            >
-              {sendTest.isPending ? null : <Send aria-hidden="true" className="size-5" />}
-              {t("push.test")}
-            </ActionButton>
             <ActionButton tone="secondary" pending={disable.isPending} onClick={() => disable.mutate()}>
               {disable.isPending ? null : <BellOff aria-hidden="true" className="size-5" />}
               {t("push.disable")}

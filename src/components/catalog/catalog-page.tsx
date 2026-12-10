@@ -1116,6 +1116,7 @@ export function CatalogPage() {
               openedAt="10/12, 20:41:07"
               status="open"
               onTake={() => {}}
+              onClose={() => {}}
             />
             <AlertCard
               title={t("alert.event.liveDropped")}
@@ -1133,6 +1134,15 @@ export function CatalogPage() {
               status="taken"
               takenBy="Rita Regia"
               takenAt="10/12, 20:31:48"
+              onClose={() => {}}
+            />
+            <AlertCard
+              title={t("alert.event.outputError")}
+              subject="SDI 2 · StreamHub Roma"
+              openedAt="10/12, 20:20:15"
+              status="taken"
+              takenBy="Olga Operatrice"
+              takenAt="10/12, 20:21:02"
             />
             <AlertCard
               title={t("alert.event.unitDisconnected")}
@@ -1140,6 +1150,16 @@ export function CatalogPage() {
               openedAt="10/12, 20:12:00"
               status="resolved"
               resolvedAt="10/12, 20:14:30"
+            />
+            <AlertCard
+              title={t("alert.event.liveDropped")}
+              subject="Inviata Senato · StreamHub Roma"
+              openedAt="10/12, 19:58:40"
+              status="resolved"
+              takenBy="Rita Regia"
+              takenAt="10/12, 19:59:05"
+              resolvedAt="10/12, 20:03:11"
+              closedBy="Rita Regia"
             />
           </div>
         </Showcase>

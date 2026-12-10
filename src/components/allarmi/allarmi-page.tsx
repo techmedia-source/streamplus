@@ -6,8 +6,16 @@ import { useAccess } from "@/components/account/access-context";
 import { FormError } from "@/components/account/fields";
 import { AlertCard } from "@/components/streamplus";
 import { useI18n } from "@/i18n";
-import { alertNumbers, alertStatus, alertTitleKey, splitAlerts, type AlertRow } from "@/lib/alerts";
-import { useAcknowledgeAlert, useAlerts } from "@/lib/alerts-data";
+import {
+  alertNumbers,
+  alertStatus,
+  alertTitleKey,
+  canCloseAlert,
+  splitAlerts,
+  type AlertRow,
+} from "@/lib/alerts";
+import { useAcknowledgeAlert, useAlerts, useCloseAlert } from "@/lib/alerts-data";
+import type { OrgRole } from "@/lib/roles";
 import { commandLabelKey } from "@/lib/command-text";
 import { errorKey } from "@/lib/errors";
 
@@ -15,13 +23,15 @@ export function AllarmiPage() {
   const { t } = useI18n();
   const { current } = useAccess();
   if (!current) return <FormError>{t("err.generic")}</FormError>;
-  return <Alarms key={current.orgId} orgId={current.orgId} />;
+  return <Alarms key={current.orgId} orgId={current.orgId} role={current.role} />;
 }
 
-function Alarms({ orgId }: { orgId: string }) {
+function Alarms({ orgId, role }: { orgId: string; role: OrgRole | undefined }) {
   const { t, localeTag } = useI18n();
   const alerts = useAlerts(orgId);
   const take = useAcknowledgeAlert(orgId);
+  const close = useCloseAlert(orgId);
+  const mayClose = canCloseAlert(role);
   const { open, history } = splitAlerts(alerts.data ?? []);
 
   const number = (value: number, digits = 0) =>
@@ -67,8 +77,15 @@ function Alarms({ orgId }: { orgId: string }) {
         takenAt={time(alert.acknowledged_at)}
         resolvedAt={time(alert.resolved_at)}
         pending={take.isPending && take.variables === alert.id}
+        closedBy={alert.resolved_by_name}
         onTake={() =>
           take.mutate(alert.id, { onError: (error) => toast.error(t(errorKey(error))) })
+        }
+        closing={close.isPending && close.variables === alert.id}
+        onClose={
+          mayClose
+            ? () => close.mutate(alert.id, { onError: (error) => toast.error(t(errorKey(error))) })
+            : undefined
         }
       />
     </li>

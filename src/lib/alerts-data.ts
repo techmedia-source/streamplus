@@ -1,14 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { useEffect } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 
-import { ALERT_HISTORY_LIMIT, alertStatus, type AlertRow } from "./alerts";
-import { deliverAlertPush } from "./push.functions";
+import { ALERT_HISTORY_LIMIT, type AlertRow } from "./alerts";
 
 const COLUMNS =
-  "id, org_id, event, input_id, streamhub_id, input_label, streamhub_label, payload, opened_at, acknowledged_by, acknowledged_by_name, acknowledged_at, resolved_at";
+  "id, org_id, event, input_id, streamhub_id, input_label, streamhub_label, payload, opened_at, acknowledged_by, acknowledged_by_name, acknowledged_at, resolved_at, resolved_by_name";
 
 export const alertsKey = (orgId: string) => ["alerts", orgId] as const;
 
@@ -19,7 +17,6 @@ async function loadAlerts(orgId: string): Promise<AlertRow[]> {
       .from("alerts")
       .select(COLUMNS)
       .eq("org_id", orgId)
-      .is("acknowledged_at", null)
       .is("resolved_at", null)
       .order("opened_at", { ascending: false })
       .limit(200),
@@ -52,17 +49,11 @@ export function useAlerts(orgId: string | undefined) {
  */
 export function useAlertsRealtime(orgId: string | undefined) {
   const queryClient = useQueryClient();
-  const deliver = useServerFn(deliverAlertPush);
   useEffect(() => {
     if (!orgId) return;
-    const patch = (payload: { new: unknown; eventType?: string }) => {
-      const row = payload.new as AlertRow & { notified_at?: string | null };
+    const patch = (payload: { new: unknown }) => {
+      const row = payload.new as AlertRow;
       if (!row.id) return;
-      // An alert the database opened by itself has nobody to send its notifications: the first
-      // open app that sees it asks the server to. The database lets them go out only once.
-      if (payload.eventType === "INSERT" && !row.notified_at) {
-        void deliver({ data: { alertId: row.id } }).catch(() => undefined);
-      }
       queryClient.setQueryData<AlertRow[]>(alertsKey(orgId), (current) =>
         current ? [...current.filter((item) => item.id !== row.id), row] : current,
       );
@@ -79,19 +70,27 @@ export function useAlertsRealtime(orgId: string | undefined) {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [orgId, queryClient, deliver]);
+  }, [orgId, queryClient]);
 }
 
-export function openAlertCount(rows: readonly AlertRow[] | undefined): number {
-  return rows ? rows.filter((row) => alertStatus(row) === "open").length : 0;
-}
-
-/** "Ci penso io": once per alert; the database refuses a second person. */
+/** "Ci penso io": once per alert; the database refuses a second person. The alert stays open. */
 export function useAcknowledgeAlert(orgId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (alertId: string) => {
       const { error } = await supabase.rpc("acknowledge_alert", { _id: alertId });
+      if (error) throw error;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: alertsKey(orgId) }),
+  });
+}
+
+/** Closing by hand: owner, admin and regia; the database refuses everyone else and keeps their name. */
+export function useCloseAlert(orgId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (alertId: string) => {
+      const { error } = await supabase.rpc("close_alert", { _id: alertId });
       if (error) throw error;
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: alertsKey(orgId) }),

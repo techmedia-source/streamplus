@@ -6,12 +6,13 @@ import {
   alertNumbers,
   alertReaches,
   alertStatus,
+  canCloseAlert,
+  untakenAlertCount,
   alertTitleKey,
   DEFAULT_ALERT_RULES,
   splitAlerts,
   type AlertRow,
 } from "@/lib/alerts";
-import { parseDispatchBody } from "@/lib/alert-dispatch.server";
 import { applicationServerKey, pushAvailability, type PushEnvironment } from "@/lib/push";
 
 const alert = (id: string, opened: string, extra: Partial<AlertRow> = {}): AlertRow => ({
@@ -27,6 +28,7 @@ const alert = (id: string, opened: string, extra: Partial<AlertRow> = {}): Alert
   acknowledged_by: null,
   acknowledged_by_name: null,
   acknowledged_at: null,
+  resolved_by_name: null,
   resolved_at: null,
   ...extra,
 });
@@ -45,25 +47,41 @@ describe("alerts", () => {
     expect(DEFAULT_ALERT_RULES["loss.high"]).toEqual({ threshold: 5, durationS: 10 });
   });
 
-  it("keeps an alert open until someone takes it or the condition ends", () => {
+  it("keeps an alert open after \"Ci penso io\": only the end of the condition or a hand closes it", () => {
     expect(alertStatus({ acknowledged_at: null, resolved_at: null })).toBe("open");
     expect(alertStatus({ acknowledged_at: "2026-12-10T10:00:00Z", resolved_at: null })).toBe("taken");
     expect(alertStatus({ acknowledged_at: null, resolved_at: "2026-12-10T10:00:00Z" })).toBe("resolved");
     expect(
       alertStatus({ acknowledged_at: "2026-12-10T10:00:00Z", resolved_at: "2026-12-10T10:05:00Z" }),
-    ).toBe("taken");
+    ).toBe("resolved");
   });
 
-  it("lists open alerts on top, newest first, then the history", () => {
+  it("lists open alerts on top, those nobody took first, and only closed ones in the history", () => {
     const rows = [
       alert("a", "2026-12-10T10:00:00Z"),
       alert("b", "2026-12-10T10:02:00Z", { acknowledged_at: "2026-12-10T10:03:00Z" }),
       alert("c", "2026-12-10T10:04:00Z"),
       alert("d", "2026-12-10T09:00:00Z", { resolved_at: "2026-12-10T09:10:00Z" }),
+      alert("e", "2026-12-10T09:30:00Z", {
+        acknowledged_at: "2026-12-10T09:31:00Z",
+        resolved_at: "2026-12-10T09:40:00Z",
+      }),
     ];
     const { open, history } = splitAlerts(rows);
-    expect(open.map((row) => row.id)).toEqual(["c", "a"]);
-    expect(history.map((row) => row.id)).toEqual(["b", "d"]);
+    expect(open.map((row) => row.id)).toEqual(["c", "a", "b"]);
+    expect(history.map((row) => row.id)).toEqual(["e", "d"]);
+    // The number on the tab counts only the alerts nobody took.
+    expect(untakenAlertCount(rows)).toBe(2);
+    expect(untakenAlertCount(undefined)).toBe(0);
+  });
+
+  it("lets owner, admin and regia close an alert by hand", () => {
+    expect(canCloseAlert("owner")).toBe(true);
+    expect(canCloseAlert("admin")).toBe(true);
+    expect(canCloseAlert("regia")).toBe(true);
+    expect(canCloseAlert("operatore")).toBe(false);
+    expect(canCloseAlert("viewer")).toBe(false);
+    expect(canCloseAlert(undefined)).toBe(false);
   });
 
   it("shows the number of open alerts on the tab, nothing when there is none", () => {
@@ -89,35 +107,6 @@ describe("alerts", () => {
   });
 });
 
-describe("dispatch-alerts body", () => {
-  const org = "11111111-1111-4111-8111-111111111111";
-  const input = "22222222-2222-4222-8222-222222222222";
-
-  it("accepts { org_id, event, input_id, payload }", () => {
-    expect(parseDispatchBody({ org_id: org, event: "loss.high", input_id: input, payload: { value: 6 } })).toEqual({
-      kind: "event",
-      orgId: org,
-      event: "loss.high",
-      inputId: input,
-      payload: { value: 6 },
-    });
-    expect(parseDispatchBody({ org_id: org, event: "agent.offline" })).toMatchObject({
-      inputId: null,
-      payload: {},
-    });
-  });
-
-  it("accepts a database webhook for a new alert and refuses anything else", () => {
-    expect(parseDispatchBody({ type: "INSERT", table: "alerts", record: { id: input } })).toEqual({
-      kind: "alert",
-      alertId: input,
-    });
-    expect(parseDispatchBody({ type: "INSERT", table: "commands", record: { id: input } })).toBeNull();
-    expect(parseDispatchBody({ org_id: org, event: "made.up" })).toBeNull();
-    expect(parseDispatchBody({ org_id: "nope", event: "loss.high" })).toBeNull();
-    expect(parseDispatchBody(null)).toBeNull();
-  });
-});
 
 describe("notifications on a device", () => {
   const env: PushEnvironment = {

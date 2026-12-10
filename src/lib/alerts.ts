@@ -45,29 +45,53 @@ export interface AlertRow {
   acknowledged_by_name: string | null;
   acknowledged_at: string | null;
   resolved_at: string | null;
+  /** Who closed it by hand; empty when the condition ended by itself. */
+  resolved_by_name: string | null;
 }
 
-/** Open until someone says "Ci penso io" or the condition ends; then it is history. */
+/**
+ * "Ci penso io" does not close an alert: it stays open, with the name of who took it, until the
+ * condition ends or someone closes it by hand. Only then it is history.
+ */
 export type AlertStatus = "open" | "taken" | "resolved";
 
 export function alertStatus(alert: Pick<AlertRow, "acknowledged_at" | "resolved_at">): AlertStatus {
-  if (alert.acknowledged_at) return "taken";
-  return alert.resolved_at ? "resolved" : "open";
+  if (alert.resolved_at) return "resolved";
+  return alert.acknowledged_at ? "taken" : "open";
+}
+
+/** Events that are a moment, not a condition: nothing ends them, they are closed by hand. */
+export const MANUAL_CLOSE_EVENTS: readonly AlertEvent[] = ["live.dropped", "command.no_response"];
+
+/** Who closes an alert by hand. Mirror of the database function `close_alert`. */
+export function canCloseAlert(role: OrgRole | undefined): boolean {
+  return role === "owner" || role === "admin" || role === "regia";
 }
 
 const newestFirst = (a: AlertRow, b: AlertRow) =>
   b.opened_at.localeCompare(a.opened_at) || b.id.localeCompare(a.id);
 
-/** Open alerts on top, newest first; then the most recent closed ones. */
+/**
+ * Open alerts on top: those nobody took first, then the taken ones, each newest first.
+ * Then the most recent closed ones.
+ */
 export function splitAlerts(rows: readonly AlertRow[]): { open: AlertRow[]; history: AlertRow[] } {
   const sorted = [...rows].sort(newestFirst);
   return {
-    open: sorted.filter((row) => alertStatus(row) === "open"),
-    history: sorted.filter((row) => alertStatus(row) !== "open").slice(0, ALERT_HISTORY_LIMIT),
+    open: [
+      ...sorted.filter((row) => alertStatus(row) === "open"),
+      ...sorted.filter((row) => alertStatus(row) === "taken"),
+    ],
+    history: sorted.filter((row) => alertStatus(row) === "resolved").slice(0, ALERT_HISTORY_LIMIT),
   };
 }
 
-/** Number on the Alarms tab: nothing with no open alert, "99+" above 99. */
+/** Alerts still waiting for someone: the number on the Alarms tab. */
+export function untakenAlertCount(rows: readonly AlertRow[] | undefined): number {
+  return rows ? rows.filter((row) => alertStatus(row) === "open").length : 0;
+}
+
+/** Number on the Alarms tab: nothing when no alert waits for someone, "99+" above 99. */
 export function alertBadge(openCount: number): string | null {
   if (!(openCount > 0)) return null;
   return openCount > 99 ? "99+" : String(Math.floor(openCount));
