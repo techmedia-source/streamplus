@@ -20,3 +20,11 @@ Fatto: freschezza degli ingressi da agents.last_poll_at (grigio oltre 10 s), age
 - [ ] Procedura guidata di installazione dell'Agent in Impostazioni → StreamHub: prompt 7 (oggi c'è la pagina segnaposto).
 - [ ] Verificare con una risposta vera dello StreamHub che il gruppo ip di streamStats sia quello giusto per la perdita residua: serve l'Agent vero o un esempio di risposta dall'utente.
 - [ ] Rigenerare la API key di StreamHub (comparsa in chiaro in chat): la fa l'utente su StreamHub.
+
+In attesa del "procedi" dell'utente (piano già presentato):
+
+- [ ] "Agent in avvio" quando hub_status è vuoto.
+- [ ] Simulatore: pulsanti per ogni guasto con il proprio "ripristina" (Agent muto, StreamHub non risponde, auth_error, link degradato, perdita residua alta, caduta della diretta, unità disconnessa).
+- [ ] Contratto: letture della finestra di 10 s solo in memoria; in inputs.state solo perdita residua e classe di qualità, al cambio di classe o al massimo ogni 5 s.
+- [ ] Prompt 4, Dettaglio ingresso: anteprima e VU meter dal canale preview:{input_id}, watch_sessions, grafico 5 minuti da link_samples, parametri live, comandi con stato in tempo reale, pulsanti nascosti per ruolo.
+- [ ] Verificare con lo StreamHub vero a quale registrazione (unità o StreamHub) si riferisce lo stato riportato per un ingresso: si parte assumendo StreamHub.
