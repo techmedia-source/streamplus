@@ -1,0 +1,612 @@
+import { ArrowRightLeft, LogOut, Pause, Play, Square, Trash2, UserX } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import type { ReactNode } from "react";
+
+import {
+  CommandToast,
+  ConfirmSheet,
+  ConfirmSheetBody,
+  FreshnessIndicator,
+  HoldToConfirmButton,
+  InputCard,
+  LocaleToggle,
+  MasterStatusBar,
+  OnAirPill,
+  showCommandToast,
+  SignalBars,
+  StatusBadge,
+  ThemeToggle,
+  Timecode,
+  VuMeter,
+  type CommandState,
+  type StreamStatus,
+} from "@/components/streamplus";
+import { useI18n } from "@/i18n";
+import { useNow } from "@/lib/freshness";
+import { cn } from "@/lib/utils";
+
+const colorTokens = [
+  { name: "bg", swatch: "bg-bg" },
+  { name: "surface", swatch: "bg-surface" },
+  { name: "surface-raised", swatch: "bg-surface-raised" },
+  { name: "text", swatch: "bg-text" },
+  { name: "text-muted", swatch: "bg-text-muted" },
+  { name: "onair", swatch: "bg-onair" },
+  { name: "onair-pill", swatch: "bg-onair-pill" },
+  { name: "ready", swatch: "bg-ready" },
+  { name: "warn", swatch: "bg-warn" },
+  { name: "error", swatch: "bg-error" },
+  { name: "info", swatch: "bg-info" },
+  { name: "offline", swatch: "bg-offline" },
+];
+
+const typeScale = [
+  { size: "34", className: "text-2xl font-semibold" },
+  { size: "28", className: "text-xl font-semibold" },
+  { size: "20", className: "text-lg font-semibold" },
+  { size: "16", className: "text-base" },
+  { size: "14", className: "text-sm" },
+  { size: "12", className: "text-xs" },
+];
+
+const statuses: StreamStatus[] = ["onair", "ready", "warn", "error", "offline"];
+const commandStates: CommandState[] = ["pending", "success", "error", "timeout"];
+
+const demoButtonClass =
+  "focus-ring inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-button border border-line-strong bg-surface px-4 text-sm font-semibold text-text";
+
+/** One catalog entry, rendered once in each theme. */
+function Showcase({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className="grid gap-4">
+      <div>
+        <h2 id={headingId} className="text-lg font-semibold">
+          {title}
+        </h2>
+        <p className="text-sm text-text-muted">{description}</p>
+      </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        {(["dark", "light"] as const).map((theme) => (
+          <div
+            key={theme}
+            data-testid={`panel-${theme}`}
+            className={cn(
+              theme === "dark" ? "theme-dark" : "theme-light",
+              "min-w-0 rounded-card border border-line bg-bg p-4 text-text",
+            )}
+          >
+            <p className="mb-4 text-xs font-semibold tracking-wide text-text-muted uppercase">
+              {t(theme === "dark" ? "theme.dark" : "theme.light")}
+            </p>
+            {children}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Caption({ children }: { children: ReactNode }) {
+  return <p className="mb-2 text-xs text-text-muted">{children}</p>;
+}
+
+function useDemoLevels(running: boolean) {
+  const [levels, setLevels] = useState({ left: -24, right: -27 });
+  useEffect(() => {
+    if (!running) return;
+    const id = window.setInterval(() => {
+      const wave = Math.sin(Date.now() / 600) * 12;
+      setLevels({
+        left: -20 + wave + Math.random() * 10,
+        right: -23 + wave + Math.random() * 10,
+      });
+    }, 120);
+    return () => window.clearInterval(id);
+  }, [running]);
+  return levels;
+}
+
+function VuDemo() {
+  const { t } = useI18n();
+  const [running, setRunning] = useState(false);
+  useEffect(() => {
+    setRunning(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, []);
+  const levels = useDemoLevels(running);
+  const Icon = running ? Pause : Play;
+  return (
+    <div className="grid gap-3">
+      <VuMeter left={levels.left} right={levels.right} />
+      <div>
+        <button type="button" onClick={() => setRunning(!running)} className={demoButtonClass}>
+          <Icon aria-hidden="true" className="size-4" />
+          {t(running ? "catalog.vu.pause" : "catalog.vu.play")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function HoldDemo() {
+  const { t } = useI18n();
+  const [count, setCount] = useState(0);
+  const confirm = () => setCount((value) => value + 1);
+  return (
+    <div className="grid gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <HoldToConfirmButton label={t("catalog.hold.stop")} tone="onair" onConfirm={confirm} />
+        <HoldToConfirmButton
+          label={t("catalog.hold.eject")}
+          tone="onair"
+          icon={LogOut}
+          onConfirm={confirm}
+        />
+        <HoldToConfirmButton
+          label={t("catalog.hold.delete")}
+          tone="error"
+          icon={Trash2}
+          onConfirm={confirm}
+        />
+        <HoldToConfirmButton
+          label={t("catalog.hold.revoke")}
+          tone="error"
+          icon={UserX}
+          onConfirm={confirm}
+        />
+      </div>
+      <p role="status" className="text-sm font-medium">
+        {t("catalog.hold.count", { count })}
+      </p>
+      <div className="grid max-w-sm gap-4">
+        <div>
+          <Caption>{t("catalog.hold.half")}</Caption>
+          <HoldToConfirmButton
+            label={t("hold.holding")}
+            tone="onair"
+            previewProgress={0.5}
+            onConfirm={() => {}}
+          />
+        </div>
+        <div>
+          <Caption>{t("catalog.hold.pendingState")}</Caption>
+          <HoldToConfirmButton
+            label={t("catalog.hold.stop")}
+            tone="onair"
+            pending
+            onConfirm={() => {}}
+          />
+        </div>
+        <div>
+          <Caption>{t("catalog.hold.disabled")}</Caption>
+          <HoldToConfirmButton
+            label={t("catalog.hold.stop")}
+            tone="onair"
+            disabled
+            onConfirm={() => {}}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SheetDemo() {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const routeDetails = [
+    { label: t("catalog.sheet.source"), value: "IN 3 · Inviato Roma" },
+    { label: t("catalog.sheet.destination"), value: "Regia 1 · SDI 2" },
+  ];
+  return (
+    <div className="grid gap-4">
+      <div className="rounded-card border border-line bg-surface">
+        <ConfirmSheetBody
+          title={t("catalog.sheet.routeTitle")}
+          description={t("catalog.sheet.routeBody")}
+          details={routeDetails}
+          confirmLabel={t("catalog.sheet.routeConfirm")}
+          icon={ArrowRightLeft}
+          onConfirm={() => {}}
+          onCancel={() => {}}
+        />
+      </div>
+      <div className="rounded-card border border-line bg-surface">
+        <ConfirmSheetBody
+          title={t("catalog.sheet.stopTitle")}
+          description={t("catalog.sheet.stopBody")}
+          details={[{ label: t("catalog.sheet.source"), value: "IN 3 · Inviato Roma" }]}
+          confirmLabel={t("catalog.sheet.stopConfirm")}
+          tone="onair"
+          icon={Square}
+          onConfirm={() => {}}
+          onCancel={() => {}}
+        />
+      </div>
+      <div className="rounded-card border border-line bg-surface">
+        <ConfirmSheetBody
+          title={t("catalog.sheet.deleteTitle")}
+          description={t("catalog.sheet.deleteBody")}
+          details={[{ label: t("catalog.sheet.profile"), value: "1080p50 · 6 Mb/s" }]}
+          confirmLabel={t("catalog.sheet.deleteConfirm")}
+          tone="error"
+          icon={Trash2}
+          pending
+          onConfirm={() => {}}
+          onCancel={() => {}}
+        />
+      </div>
+      <div>
+        <button type="button" onClick={() => setOpen(true)} className={demoButtonClass}>
+          {t("catalog.sheet.open")}
+        </button>
+      </div>
+      <ConfirmSheet
+        open={open}
+        onOpenChange={setOpen}
+        title={t("catalog.sheet.routeTitle")}
+        description={t("catalog.sheet.routeBody")}
+        details={routeDetails}
+        confirmLabel={t("catalog.sheet.routeConfirm")}
+        icon={ArrowRightLeft}
+        onConfirm={() => setOpen(false)}
+      />
+    </div>
+  );
+}
+
+function ToastDemo() {
+  const { t } = useI18n();
+  const detail = (state: CommandState) =>
+    state === "error"
+      ? t("catalog.toast.errorDetail")
+      : state === "timeout"
+        ? t("catalog.toast.timeoutDetail")
+        : undefined;
+  return (
+    <div className="grid gap-3">
+      {commandStates.map((state) => (
+        <div key={state} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+          <CommandToast
+            state={state}
+            command={t("catalog.toast.command")}
+            detail={detail(state)}
+            onRetry={() => {}}
+            onDismiss={() => {}}
+          />
+          <button
+            type="button"
+            className={demoButtonClass}
+            onClick={() =>
+              showCommandToast({
+                state,
+                command: t("catalog.toast.command"),
+                detail: detail(state),
+              })
+            }
+          >
+            {t("catalog.toast.show")}
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function FreshnessDemo({ base }: { base: number }) {
+  const { t } = useI18n();
+  const [updatedAt, setUpdatedAt] = useState(() => Date.now());
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <FreshnessIndicator updatedAt={base} now={base} />
+        <FreshnessIndicator updatedAt={base - 4_000} now={base} />
+        <FreshnessIndicator updatedAt={base - 10_000} now={base} />
+        <FreshnessIndicator updatedAt={base - 11_000} now={base} />
+        <FreshnessIndicator updatedAt={base - 95_000} now={base} />
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-xs text-text-muted">{t("catalog.fresh.live")}</span>
+        <FreshnessIndicator updatedAt={updatedAt} />
+        <button type="button" onClick={() => setUpdatedAt(Date.now())} className={demoButtonClass}>
+          {t("catalog.fresh.refresh")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function InputCards({ base }: { base: number }) {
+  const { t } = useI18n();
+  const [selected, setSelected] = useState("IN 2");
+  const now = useNow();
+  const running = now - base;
+  const pick = (slot: string) => () => setSelected(slot);
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <InputCard
+        slot="IN 1"
+        name="Inviato Roma · Montecitorio"
+        source="PRO460 · Roma"
+        status="onair"
+        elapsedMs={2_715_000 + running}
+        signalLevel={5}
+        bitrateKbps={6200}
+        latencyMs={800}
+        updatedAt={now - 1_000}
+        now={now}
+        selected={selected === "IN 1"}
+        onSelect={pick("IN 1")}
+      />
+      <InputCard
+        slot="IN 2"
+        name="Troupe Milano · Piazza Duomo"
+        source="AIR320 · Milano"
+        status="ready"
+        elapsedMs={312_000 + running}
+        signalLevel={4}
+        bitrateKbps={4800}
+        latencyMs={1200}
+        updatedAt={now - 2_000}
+        now={now}
+        selected={selected === "IN 2"}
+        onSelect={pick("IN 2")}
+      />
+      <InputCard
+        slot="IN 3"
+        name="Mobile Napoli · Lungomare"
+        source="MoJoPro · Napoli"
+        status="warn"
+        elapsedMs={95_000 + running}
+        signalLevel={2}
+        bitrateKbps={1100}
+        latencyMs={2400}
+        message={t("catalog.demo.lowBitrate")}
+        updatedAt={now - 3_000}
+        now={now}
+        selected={selected === "IN 3"}
+        onSelect={pick("IN 3")}
+      />
+      <InputCard
+        slot="IN 4"
+        name="Studio Torino"
+        source="RACK400 · Torino"
+        status="error"
+        signalLevel={1}
+        bitrateKbps={300}
+        message={t("catalog.demo.decodeError")}
+        updatedAt={now - 2_000}
+        now={now}
+        selected={selected === "IN 4"}
+        onSelect={pick("IN 4")}
+      />
+      <InputCard
+        slot="IN 5"
+        name="Inviato Bruxelles"
+        source="PRO380 · Bruxelles"
+        status="offline"
+        signalLevel={0}
+        updatedAt={now - 1_000}
+        now={now}
+        selected={selected === "IN 5"}
+        onSelect={pick("IN 5")}
+      />
+      <InputCard
+        slot="IN 6"
+        name="Troupe Palermo · Porto"
+        source="AIR320 · Palermo"
+        status="onair"
+        elapsedMs={1_204_000}
+        signalLevel={3}
+        bitrateKbps={3900}
+        latencyMs={1500}
+        updatedAt={base - 47_000}
+        now={base}
+        selected={selected === "IN 6"}
+        onSelect={pick("IN 6")}
+      />
+    </div>
+  );
+}
+
+export function CatalogPage() {
+  const { t } = useI18n();
+  // Fake data is anchored to the moment the catalog opens, in the browser.
+  const [base] = useState(() => Date.now());
+
+  return (
+    <div className="min-h-screen bg-bg text-text">
+      <header className="border-b border-line bg-surface">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-3 px-4 py-4">
+          <div className="min-w-0 flex-1 basis-64">
+            <p className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+              StreamPlus · {t("app.tagline")}
+            </p>
+            <h1 className="text-xl font-semibold">{t("catalog.title")}</h1>
+            <p className="text-sm text-text-muted">{t("catalog.subtitle")}</p>
+          </div>
+          <ThemeToggle />
+          <LocaleToggle />
+        </div>
+      </header>
+
+      <div className="mx-auto grid max-w-[1600px] gap-12 px-4 py-8">
+        <Showcase title={t("catalog.foundations")} description={t("catalog.foundations.desc")}>
+          <div className="grid gap-6">
+            <div>
+              <Caption>{t("catalog.colors")}</Caption>
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                {colorTokens.map((token) => (
+                  <li
+                    key={token.name}
+                    className="flex items-center gap-2 rounded-button border border-line bg-surface p-2"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "size-8 shrink-0 rounded-md border border-line-strong",
+                        token.swatch,
+                      )}
+                    />
+                    <span className="min-w-0 truncate font-mono text-xs">{token.name}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <Caption>{t("catalog.type")}</Caption>
+              <ul className="grid gap-2">
+                {typeScale.map((step) => (
+                  <li
+                    key={step.size}
+                    className="grid grid-cols-[2rem_minmax(0,1fr)] items-baseline gap-3"
+                  >
+                    <span className="font-mono text-xs text-text-muted">{step.size}</span>
+                    <span className={cn("truncate", step.className)}>
+                      {t("catalog.type.sample")}
+                    </span>
+                  </li>
+                ))}
+                <li className="grid grid-cols-[2rem_minmax(0,1fr)] items-baseline gap-3">
+                  <span className="font-mono text-xs text-text-muted">TC</span>
+                  <Timecode value="01:24:07" className="text-lg" />
+                </li>
+              </ul>
+            </div>
+            <div>
+              <Caption>{t("catalog.radii")}</Caption>
+              <div className="flex flex-wrap gap-3 text-xs">
+                <span className="flex h-16 w-28 items-center justify-center rounded-card border border-line-strong bg-surface">
+                  {t("catalog.radii.card")}
+                </span>
+                <span className="flex h-16 w-28 items-center justify-center rounded-button border border-line-strong bg-surface">
+                  {t("catalog.radii.button")}
+                </span>
+                <span className="flex h-16 w-28 items-center justify-center rounded-full border border-line-strong bg-surface">
+                  {t("catalog.radii.pill")}
+                </span>
+              </div>
+            </div>
+          </div>
+        </Showcase>
+
+        <Showcase title="MasterStatusBar" description={t("catalog.master.desc")}>
+          <div className="grid gap-3">
+            <MasterStatusBar
+              className="rounded-card border"
+              orgName={t("catalog.demo.org")}
+              hubName={t("catalog.demo.hub")}
+              onAir={2}
+              connected={5}
+              alarms={0}
+              agentOnline
+              updatedAt={base - 2_000}
+              now={base}
+            />
+            <MasterStatusBar
+              className="rounded-card border"
+              orgName={t("catalog.demo.org")}
+              hubName={t("catalog.demo.hub")}
+              onAir={1}
+              connected={4}
+              alarms={3}
+              agentOnline
+              updatedAt={base - 1_000}
+              now={base}
+            />
+            <MasterStatusBar
+              className="rounded-card border"
+              orgName={t("catalog.demo.org")}
+              hubName={t("catalog.demo.hub")}
+              onAir={1}
+              connected={4}
+              alarms={3}
+              agentOnline={false}
+              updatedAt={base - 64_000}
+              now={base}
+            />
+          </div>
+        </Showcase>
+
+        <Showcase title="OnAirPill" description={t("catalog.onair.desc")}>
+          <div className="flex flex-wrap items-center gap-3">
+            <OnAirPill />
+            <OnAirPill elapsed="00:45:15" />
+            <OnAirPill size="sm" />
+            <span className="flex items-center gap-2">
+              <OnAirPill pulse={false} />
+              <span className="text-xs text-text-muted">{t("catalog.onair.static")}</span>
+            </span>
+          </div>
+        </Showcase>
+
+        <Showcase title="StatusBadge" description={t("catalog.badge.desc")}>
+          <div className="grid gap-3">
+            <div className="flex flex-wrap gap-2">
+              {statuses.map((status) => (
+                <StatusBadge key={status} status={status} />
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-text-muted">{t("catalog.badge.stale")}</span>
+              {statuses.map((status) => (
+                <StatusBadge key={status} status={status} stale />
+              ))}
+            </div>
+          </div>
+        </Showcase>
+
+        <Showcase title="InputCard" description={t("catalog.input.desc")}>
+          <InputCards base={base} />
+        </Showcase>
+
+        <Showcase title="SignalBars" description={t("catalog.signal.desc")}>
+          <div className="flex flex-wrap gap-x-6 gap-y-3">
+            {[5, 4, 3, 2, 1, 0].map((level) => (
+              <SignalBars key={level} level={level} showLabel />
+            ))}
+          </div>
+        </Showcase>
+
+        <Showcase title="VuMeter" description={t("catalog.vu.desc")}>
+          <div className="grid gap-6">
+            <VuMeter left={-60} right={-60} />
+            <VuMeter left={-26} right={-31} />
+            <VuMeter left={-12} right={-15.5} />
+            <VuMeter left={-3.2} right={-5} />
+            <VuMeter left={-22} right={-25} stale />
+            <div>
+              <Caption>{t("catalog.vu.live")}</Caption>
+              <VuDemo />
+            </div>
+          </div>
+        </Showcase>
+
+        <Showcase title="HoldToConfirmButton" description={t("catalog.hold.desc")}>
+          <HoldDemo />
+        </Showcase>
+
+        <Showcase title="ConfirmSheet" description={t("catalog.sheet.desc")}>
+          <SheetDemo />
+        </Showcase>
+
+        <Showcase title="CommandToast" description={t("catalog.toast.desc")}>
+          <ToastDemo />
+        </Showcase>
+
+        <Showcase title="FreshnessIndicator" description={t("catalog.fresh.desc")}>
+          <FreshnessDemo base={base} />
+        </Showcase>
+      </div>
+    </div>
+  );
+}

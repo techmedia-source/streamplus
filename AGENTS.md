@@ -28,3 +28,14 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## StreamPlus conventions
+
+- Colour, type, radius and motion tokens live only in `src/styles.css`, as hex values under `:root, .theme-dark` and `.theme-light`; components use the token classes (`bg-surface`, `text-text-muted`, `text-error`…), never literal colours. Why: one source for both themes, and `src/test/design-system.test.tsx` checks the values and their contrast there.
+- A theme is a scope class (`theme-dark` / `theme-light`) on `<html>` or on any container; shadcn aliases are re-declared in every scope. Why: the catalog renders both themes side by side. Do not use `dark:` variants in StreamPlus components.
+- Shadow namespaces and the type scale are closed in `@theme`; do not re-add shadows, gradients or other font sizes. Why: design language rule.
+- Domain components live in `src/components/streamplus` (exported from its `index.ts`); every new one, and every new state, gets an entry in `src/components/catalog/catalog-page.tsx`. Why: the catalog is the visual reference.
+- User-facing text goes in `src/i18n/it.ts` (source of keys) and `src/i18n/en.ts`, read with `useI18n()`. Why: Italian and English from day one.
+- Thresholds and timings (stale age, hold duration, VU thresholds, peak hold) are exported constants with pure helpers in `src/lib`, covered by tests. Why: these are product rules, not styling.
+- Components that show time take an optional fixed `now`; clock-dependent UI renders client-side (`ClientOnly`). Why: avoids hydration mismatches.
+- `/catalog` access is decided by `canViewCatalog` in `src/lib/catalog-access.ts`, called from a server function. Why: one gate for dev environments and admins.
