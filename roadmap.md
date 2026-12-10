@@ -41,7 +41,7 @@ Fatto (10 dicembre 2026): correzioni al Registro (comandi conservati quando si c
 
 ## In attesa di "procedi" (10/12/2026)
 - [ ] Logo vivo: funzione unica con priorità grigio > rosso+braccio ambra > rosso > verde, con test
-- [ ] Comandi "running" da oltre 60 s → failed "Nessun esito dall'Agent" (strada da confermare: domanda aperta), anche nel simulatore
+- [ ] Comandi "running" da oltre 60 s → failed "Nessun esito dall'Agent" con controllo ogni minuto (indice parziale su running) e allarme "comando senza risposta"; esito tardivo in late_result/late_at, mostrato nel Registro; stessa regola nel simulatore
 - [ ] Cancellazione organizzazione: solo owner, sospensione 30 giorni (entrano solo gli owner, export Registro, annullamento; altri vedono "Organizzazione sospesa: contatta l'owner"; database rifiuta comandi, nessun allarme), poi job di cancellazione; ripristino da qualunque owner fino al 30° giorno; email agli owner (avvio, -7 giorni, -1 giorno: serve il dominio email); avvio e ripristino nel Registro
 - [ ] Registro: ricerca per nome su input_label e output_label
 - [ ] Prompt 6: alert_rules, alerts, push_subscriptions; Web Push VAPID; Edge Function dispatch-alerts; schermata Allarmi con "Ci penso io" e badge; cinque regole di default
