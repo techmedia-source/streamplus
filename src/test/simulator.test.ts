@@ -6,7 +6,6 @@ import {
   commandEffect,
   CONNECTION,
   isCommandDue,
-  qualityFor,
   RECORDER,
   seedInputs,
   seedOutputs,
@@ -68,12 +67,35 @@ describe("Fake StreamHub", () => {
     expect(still.state.bitrate_kbps).toBe(0);
   });
 
-  it("grades quality from loss and round-trip time", () => {
-    const link = { name: "5G-1", rx_kbps: 2000, rtt_ms: 50, loss_pct: 0.1 };
-    expect(qualityFor([link])).toBe("good");
-    expect(qualityFor([{ ...link, loss_pct: 1 }])).toBe("warn");
-    expect(qualityFor([{ ...link, rtt_ms: 400 }])).toBe("bad");
-    expect(qualityFor([{ ...link, rx_kbps: 0 }])).toBe("bad");
+  it("remembers the links a live started with and grades it on the links it lost", () => {
+    const [live] = seedInputs(() => 0.5);
+    if (!live) throw new Error("seed");
+    expect(live.state.links_at_start).toBe(4);
+    // Two of four links gone: at least one lost, but not fewer than half.
+    const two = {
+      ...live,
+      state: {
+        ...live.state,
+        links: live.state.links.map((link, index) =>
+          index < 2 ? { ...link, rx_kbps: 0, rtt_ms: 0, loss_pct: 0 } : link,
+        ),
+      },
+    };
+    const next = stepInput(two, () => 0.9);
+    expect(next.state.active_links).toBe(2);
+    expect(next.state.links_at_start).toBe(4);
+    expect(next.quality).toBe("warn");
+  });
+
+  it("forgets the starting links when the live ends and sets them when one starts", () => {
+    const [live, , , idle] = seedInputs(() => 0.5);
+    if (!live || !idle) throw new Error("seed");
+    expect(idle.state.links_at_start).toBeNull();
+    const stopped = stepInput({ ...live, channel_status: CHANNEL.idle }, () => 0.9);
+    expect(stopped.state.links_at_start).toBeNull();
+    const started = stepInput({ ...idle, channel_status: CHANNEL.running }, () => 0.9);
+    expect(started.state.links_at_start).toBe(2);
+    expect(started.quality).toBe("good");
   });
 
   it("applies live and record commands only to a connected unit", () => {
@@ -82,8 +104,14 @@ describe("Fake StreamHub", () => {
       channel_status: CHANNEL.idle,
       recorder_status: RECORDER.off,
     };
-    expect(commandEffect("live.start", on)).toEqual({ channel_status: CHANNEL.running });
-    expect(commandEffect("live.stop", on)).toEqual({ channel_status: CHANNEL.idle });
+    expect(commandEffect("live.start", { ...on, active_links: 3 })).toEqual({
+      channel_status: CHANNEL.running,
+      state: { links_at_start: 3 },
+    });
+    expect(commandEffect("live.stop", on)).toEqual({
+      channel_status: CHANNEL.idle,
+      state: { links_at_start: null },
+    });
     expect(commandEffect("record.start", on)).toEqual({ recorder_status: RECORDER.running });
     expect(commandEffect("live.set_bitrate", on)).toEqual({});
     expect(

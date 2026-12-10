@@ -30,9 +30,9 @@ import {
   CHANNEL,
   CONNECTION,
   RECORDER,
-  SIM_CAPABILITIES,
   SIM_COMMAND_DELAY_MS,
   SIM_TICK_MS,
+  type SimState,
 } from "@/lib/simulator";
 import {
   completeSimulatorCommand,
@@ -64,6 +64,10 @@ type CommandStatus = Database["public"]["Enums"]["command_status"];
 
 const hubKey = (orgId: string) => ["simulator", orgId, "hub"] as const;
 const stateKey = (hubId: string) => ["simulator", "state", hubId] as const;
+const formatPercent = (value: number, localeTag: string) =>
+  new Intl.NumberFormat(localeTag, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
+    value,
+  );
 const commandsKey = (hubId: string) => ["simulator", "commands", hubId] as const;
 
 function inputStatus(input: InputRow): StreamStatus {
@@ -131,7 +135,7 @@ function Simulator({ orgId }: { orgId: string }) {
         .from("streamhubs")
         .select("id, name")
         .eq("org_id", orgId)
-        .contains("capabilities", SIM_CAPABILITIES)
+        .eq("is_simulated", true)
         .limit(1)
         .maybeSingle();
       if (error) throw error;
@@ -345,7 +349,9 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
         {state.isError ? <FormError>{t(errorKey(state.error))}</FormError> : null}
         <ul className="grid grid-cols-1 gap-2">
           {inputs.map((input) => {
-            const bitrate = (input.state as { bitrate_kbps?: number } | null)?.bitrate_kbps ?? 0;
+            const sim = input.state as Partial<SimState> | null;
+            const bitrate = sim?.bitrate_kbps ?? 0;
+            const connected = input.connection_status === CONNECTION.connected;
             return (
               <li
                 key={input.id}
@@ -362,6 +368,23 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
                   </span>
                   <span>{formatBitrate(bitrate, localeTag)}</span>
                   {input.quality ? <span>{t(`sim.quality.${input.quality}`)}</span> : null}
+                  {connected && sim?.active_links !== undefined ? (
+                    <span>
+                      {sim.links_at_start
+                        ? t("sim.links.ofStart", {
+                            active: sim.active_links,
+                            start: sim.links_at_start,
+                          })
+                        : t("sim.links", { active: sim.active_links })}
+                    </span>
+                  ) : null}
+                  {connected && sim?.residual_loss_pct !== undefined ? (
+                    <span>
+                      {t("sim.residualLoss", {
+                        value: formatPercent(sim.residual_loss_pct, localeTag),
+                      })}
+                    </span>
+                  ) : null}
                   {input.recorder_status === RECORDER.running ? (
                     <span>{t("sim.recording")}</span>
                   ) : null}

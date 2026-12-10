@@ -1,4 +1,12 @@
 import { isPreviewHost } from "./environment";
+import {
+  DEFAULT_QUALITY_THRESHOLDS,
+  inputQuality,
+  linkQuality,
+  residualLossPct,
+  type Quality,
+  type QualityThresholds,
+} from "./quality";
 import type { OrgRole } from "./roles";
 
 /** The simulator refreshes the fake StreamHub this often. */
@@ -9,8 +17,8 @@ export const SIM_INPUT_COUNT = 8;
 export const SIM_OUTPUT_COUNT = 4;
 /** Link samples of the fake StreamHub older than this are deleted at each refresh. */
 export const SIM_SAMPLE_RETENTION_MS = 10 * 60_000;
-/** Marker stored in `streamhubs.capabilities`: the simulator only ever touches hubs carrying it. */
-export const SIM_CAPABILITIES = { simulated: true } as const;
+/** Size of one transport packet of the fake stream, used to turn bitrate into packet counters. */
+export const SIM_PACKET_BYTES = 1316;
 
 /** StreamHub codes, as documented by its API. */
 export const CHANNEL = { free: 0, idle: 1, running: 2, error: 3 } as const;
@@ -34,7 +42,7 @@ export function canUseSimulator({ isDev, hostname, role }: SimulatorAccessInput)
   return role === "owner" || role === "admin";
 }
 
-export type SimQuality = "good" | "warn" | "bad";
+export type SimQuality = Quality;
 
 export interface SimLink {
   name: string;
@@ -50,6 +58,15 @@ export interface SimState {
   latency_ms: number;
   battery_pct: number;
   links: SimLink[];
+  /** Links carrying data now. */
+  active_links: number;
+  /** Links carrying data when the live started; null while there is no live. */
+  links_at_start: number | null;
+  /** Stream counters after recovery, as StreamHub reports them (cumulative). */
+  rx_packets: number;
+  rx_lost_packets: number;
+  /** Residual loss of the last refresh, in percent. */
+  residual_loss_pct: number;
 }
 
 export interface SimInput {
@@ -71,21 +88,19 @@ export interface SimInput {
   state: SimState;
 }
 
-/** Thresholds the simulator uses to grade a contribution from its links. */
-export const SIM_LOSS_WARN_PCT = 1;
-export const SIM_LOSS_BAD_PCT = 5;
-export const SIM_RTT_WARN_MS = 150;
-export const SIM_RTT_BAD_MS = 400;
+const activeCount = (links: SimLink[]) => links.filter((link) => link.rx_kbps > 0).length;
+const isLive = (channel: number) => channel === CHANNEL.running || channel === CHANNEL.error;
 
-export function qualityFor(links: SimLink[]): SimQuality {
+/**
+ * What recovery leaves behind in the fake stream: a small share of the links' raw loss when two or
+ * more links back each other up, a larger one on a single link.
+ */
+export function simulatedResidualLossPct(links: SimLink[]): number {
   const active = links.filter((link) => link.rx_kbps > 0);
-  if (active.length === 0) return "bad";
   const total = active.reduce((sum, link) => sum + link.rx_kbps, 0);
-  const loss = active.reduce((sum, link) => sum + link.loss_pct * link.rx_kbps, 0) / total;
-  const rtt = Math.max(...active.map((link) => link.rtt_ms));
-  if (loss >= SIM_LOSS_BAD_PCT || rtt >= SIM_RTT_BAD_MS) return "bad";
-  if (loss >= SIM_LOSS_WARN_PCT || rtt >= SIM_RTT_WARN_MS) return "warn";
-  return "good";
+  if (total === 0) return 0;
+  const raw = active.reduce((sum, link) => sum + link.loss_pct * link.rx_kbps, 0) / total;
+  return raw * (active.length >= 2 ? 0.1 : 0.3);
 }
 
 const SEED: {
@@ -209,7 +224,9 @@ export function seedInputs(rand: () => number = Math.random): SimInput[] {
       lon: seed.lon,
       message: null,
       mission_id: connected ? `SIM-M${index + 1}` : null,
-      quality: connected ? qualityFor(links) : null,
+      quality: connected
+        ? inputQuality({ residualLossPct: 0, activeLinks: links.length, linksAtStart: null })
+        : null,
       state: {
         simulated: true,
         video: "1080i50",
@@ -217,6 +234,11 @@ export function seedInputs(rand: () => number = Math.random): SimInput[] {
         latency_ms: 1500,
         battery_pct: Math.round(55 + rand() * 45),
         links,
+        active_links: connected ? links.length : 0,
+        links_at_start: connected && isLive(seed.channel) ? links.length : null,
+        rx_packets: 0,
+        rx_lost_packets: 0,
+        residual_loss_pct: 0,
       },
     };
   });
@@ -233,11 +255,23 @@ export function seedOutputs() {
   }));
 }
 
-function stepLink(link: SimLink, rand: () => number): SimLink {
-  if (link.rx_kbps === 0) return freshLink(link.name, rand);
-  // Now and then a cellular link degrades for a while, then recovers.
-  const degraded = link.loss_pct >= SIM_LOSS_WARN_PCT || link.rtt_ms >= SIM_RTT_WARN_MS;
-  const spike = !degraded && link.name !== "Ethernet" && rand() < 0.04;
+const DEAD = { rx_kbps: 0, rtt_ms: 0, loss_pct: 0 };
+
+function stepLink(
+  link: SimLink,
+  rand: () => number,
+  thresholds: QualityThresholds,
+  justConnected: boolean,
+): SimLink {
+  if (link.rx_kbps === 0) {
+    // A unit that just connected brings all its links up; a link that dropped comes back later.
+    return justConnected || rand() < 0.2 ? freshLink(link.name, rand) : link;
+  }
+  const cellular = link.name !== "Ethernet";
+  // Now and then a cellular link drops, or degrades for a while and then recovers.
+  if (cellular && rand() < 0.01) return { name: link.name, ...DEAD };
+  const degraded = linkQuality(link, thresholds) !== "good";
+  const spike = !degraded && cellular && rand() < 0.04;
   const recover = degraded && rand() < 0.3;
   if (spike) {
     return {
@@ -257,7 +291,11 @@ function stepLink(link: SimLink, rand: () => number): SimLink {
 }
 
 /** One refresh of one input: connection and live state drift, links fluctuate, the unit moves. */
-export function stepInput(input: SimInput, rand: () => number = Math.random): SimInput {
+export function stepInput(
+  input: SimInput,
+  rand: () => number = Math.random,
+  thresholds: QualityThresholds = DEFAULT_QUALITY_THRESHOLDS,
+): SimInput {
   const next: SimInput = { ...input, state: { ...input.state } };
 
   if (input.connection_status === CONNECTION.disconnected) {
@@ -284,7 +322,10 @@ export function stepInput(input: SimInput, rand: () => number = Math.random): Si
       state: {
         ...next.state,
         bitrate_kbps: 0,
-        links: input.state.links.map((link) => ({ ...link, rx_kbps: 0, rtt_ms: 0, loss_pct: 0 })),
+        links: input.state.links.map((link) => ({ name: link.name, ...DEAD })),
+        active_links: 0,
+        links_at_start: null,
+        residual_loss_pct: 0,
       },
     };
   }
@@ -298,27 +339,67 @@ export function stepInput(input: SimInput, rand: () => number = Math.random): Si
     next.message = null;
   }
 
-  const links = input.state.links.map((link) => stepLink(link, rand));
-  next.quality = qualityFor(links);
+  const justConnected = activeCount(input.state.links) === 0;
+  const links = input.state.links.map((link) => stepLink(link, rand, thresholds, justConnected));
+  const active = activeCount(links);
+  const bitrate = links.reduce((sum, link) => sum + link.rx_kbps, 0);
+
+  // The number of links is remembered when the live starts and forgotten when it ends.
+  const remembered = input.state.links_at_start ?? null;
+  const linksAtStart = isLive(next.channel_status)
+    ? (remembered ?? (active > 0 ? active : null))
+    : null;
+
+  // Stream counters after recovery: what the real Agent reads from streamStats.
+  const expected = Math.round((bitrate * 1000 * (SIM_TICK_MS / 1000)) / (SIM_PACKET_BYTES * 8));
+  const lost = Math.round((expected * simulatedResidualLossPct(links)) / 100);
+  const residual = residualLossPct(lost, expected - lost);
+
+  next.quality = inputQuality(
+    { residualLossPct: residual, activeLinks: active, linksAtStart },
+    thresholds,
+  );
   next.lat = round(input.lat + (rand() - 0.5) * 0.0004, 6);
   next.lon = round(input.lon + (rand() - 0.5) * 0.0004, 6);
   next.state = {
     ...input.state,
     links,
-    bitrate_kbps: links.reduce((sum, link) => sum + link.rx_kbps, 0),
+    bitrate_kbps: bitrate,
     battery_pct: round(clamp(input.state.battery_pct - rand() * 0.05, 5, 100), 1),
+    active_links: active,
+    links_at_start: linksAtStart,
+    rx_packets: (input.state.rx_packets ?? 0) + expected - lost,
+    rx_lost_packets: (input.state.rx_lost_packets ?? 0) + lost,
+    residual_loss_pct: round(residual, 3),
   };
   return next;
+}
+
+export interface SimCommandEffect {
+  channel_status?: number;
+  recorder_status?: number;
+  state?: { links_at_start: number | null };
 }
 
 /** What a completed command changes on its input; other commands only report done. */
 export function commandEffect(
   type: string,
-  input: Pick<SimInput, "channel_status" | "connection_status" | "recorder_status">,
-): Partial<Pick<SimInput, "channel_status" | "recorder_status">> {
+  input: Pick<SimInput, "channel_status" | "connection_status" | "recorder_status"> & {
+    /** Links carrying data now: remembered as the starting point when a live begins. */
+    active_links?: number;
+  },
+): SimCommandEffect {
   if (input.connection_status !== CONNECTION.connected) return {};
-  if (type === "live.start") return { channel_status: CHANNEL.running };
-  if (type === "live.stop") return { channel_status: CHANNEL.idle };
+  if (type === "live.start") {
+    if (isLive(input.channel_status)) return {};
+    const active = input.active_links ?? 0;
+    return {
+      channel_status: CHANNEL.running,
+      state: { links_at_start: active > 0 ? active : null },
+    };
+  }
+  if (type === "live.stop")
+    return { channel_status: CHANNEL.idle, state: { links_at_start: null } };
   if (type === "record.start") return { recorder_status: RECORDER.running };
   if (type === "record.stop") return { recorder_status: RECORDER.off };
   return {};

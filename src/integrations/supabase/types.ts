@@ -390,6 +390,48 @@ export type Database = {
           },
         ]
       }
+      org_quality_settings: {
+        Row: {
+          link_loss_bad_pct: number
+          link_loss_warn_pct: number
+          link_rtt_bad_ms: number
+          link_rtt_warn_ms: number
+          org_id: string
+          residual_loss_bad_pct: number
+          residual_loss_warn_pct: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          link_loss_bad_pct?: number
+          link_loss_warn_pct?: number
+          link_rtt_bad_ms?: number
+          link_rtt_warn_ms?: number
+          org_id: string
+          residual_loss_bad_pct?: number
+          residual_loss_warn_pct?: number
+          updated_at?: string
+        }
+        Update: {
+          link_loss_bad_pct?: number
+          link_loss_warn_pct?: number
+          link_rtt_bad_ms?: number
+          link_rtt_warn_ms?: number
+          org_id?: string
+          residual_loss_bad_pct?: number
+          residual_loss_warn_pct?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_quality_settings_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organizations: {
         Row: {
           created_at: string
@@ -528,6 +570,7 @@ export type Database = {
           capabilities: NonNullable<Json>
           firmware_version: string | null
           id: string
+          is_simulated: boolean
           location: string | null
           name: string
           org_id: string
@@ -539,6 +582,7 @@ export type Database = {
           capabilities?: NonNullable<Json>
           firmware_version?: string | null
           id?: string
+          is_simulated?: boolean
           location?: string | null
           name: string
           org_id: string
@@ -549,6 +593,7 @@ export type Database = {
           capabilities?: NonNullable<Json>
           firmware_version?: string | null
           id?: string
+          is_simulated?: boolean
           location?: string | null
           name?: string
           org_id?: string
@@ -649,6 +694,25 @@ export type Database = {
         Returns: Database["public"]["Enums"]["org_role"]
       }
       revoke_invitation: { Args: { _id: string }; Returns: undefined }
+      sim_apply_tick: {
+        Args: {
+          _hub: string
+          _inputs: Json
+          _retention_seconds: number
+          _samples: Json
+        }
+        Returns: number
+      }
+      sim_assert_hub: { Args: { _hub: string }; Returns: string }
+      sim_complete_command: {
+        Args: { _command: string; _effect: Json; _hub: string }
+        Returns: boolean
+      }
+      sim_create_hub: {
+        Args: { _inputs: Json; _org: string; _outputs: Json }
+        Returns: string
+      }
+      sim_remove_hub: { Args: { _hub: string }; Returns: boolean }
     }
     Enums: {
       command_status:
