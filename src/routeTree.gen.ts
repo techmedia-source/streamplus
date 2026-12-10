@@ -21,6 +21,7 @@ import { Route as AuthenticatedMappaRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedRegiaRouteImport } from './routes/_authenticated/regia'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthenticatedAltroOrganizzazioneRouteImport } from './routes/_authenticated/altro_.organizzazione'
+import { Route as AuthenticatedAltroRegistroRouteImport } from './routes/_authenticated/altro_.registro'
 import { Route as AuthenticatedAltroSicurezzaRouteImport } from './routes/_authenticated/altro_.sicurezza'
 import { Route as AuthenticatedAltroSimulatoreRouteImport } from './routes/_authenticated/altro_.simulatore'
 import { Route as AuthenticatedDiretteInputIdRouteImport } from './routes/_authenticated/dirette_.$inputId'
@@ -86,6 +87,12 @@ const AuthenticatedAltroOrganizzazioneRoute =
     path: '/altro/organizzazione',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedAltroRegistroRoute =
+  AuthenticatedAltroRegistroRouteImport.update({
+    id: '/altro_/registro',
+    path: '/altro/registro',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedAltroSicurezzaRoute =
   AuthenticatedAltroSicurezzaRouteImport.update({
     id: '/altro_/sicurezza',
@@ -123,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/regia': typeof AuthenticatedRegiaRoute
   '/invite/$token': typeof InviteTokenRoute
   '/altro/organizzazione': typeof AuthenticatedAltroOrganizzazioneRoute
+  '/altro/registro': typeof AuthenticatedAltroRegistroRoute
   '/altro/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
   '/altro/simulatore': typeof AuthenticatedAltroSimulatoreRoute
   '/dirette/$inputId': typeof AuthenticatedDiretteInputIdRoute
@@ -140,6 +148,7 @@ export interface FileRoutesByTo {
   '/regia': typeof AuthenticatedRegiaRoute
   '/invite/$token': typeof InviteTokenRoute
   '/altro/organizzazione': typeof AuthenticatedAltroOrganizzazioneRoute
+  '/altro/registro': typeof AuthenticatedAltroRegistroRoute
   '/altro/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
   '/altro/simulatore': typeof AuthenticatedAltroSimulatoreRoute
   '/dirette/$inputId': typeof AuthenticatedDiretteInputIdRoute
@@ -159,6 +168,7 @@ export interface FileRoutesById {
   '/_authenticated/regia': typeof AuthenticatedRegiaRoute
   '/invite/$token': typeof InviteTokenRoute
   '/_authenticated/altro_/organizzazione': typeof AuthenticatedAltroOrganizzazioneRoute
+  '/_authenticated/altro_/registro': typeof AuthenticatedAltroRegistroRoute
   '/_authenticated/altro_/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
   '/_authenticated/altro_/simulatore': typeof AuthenticatedAltroSimulatoreRoute
   '/_authenticated/dirette_/$inputId': typeof AuthenticatedDiretteInputIdRoute
@@ -178,6 +188,7 @@ export interface FileRouteTypes {
     | '/regia'
     | '/invite/$token'
     | '/altro/organizzazione'
+    | '/altro/registro'
     | '/altro/sicurezza'
     | '/altro/simulatore'
     | '/dirette/$inputId'
@@ -195,6 +206,7 @@ export interface FileRouteTypes {
     | '/regia'
     | '/invite/$token'
     | '/altro/organizzazione'
+    | '/altro/registro'
     | '/altro/sicurezza'
     | '/altro/simulatore'
     | '/dirette/$inputId'
@@ -213,6 +225,7 @@ export interface FileRouteTypes {
     | '/_authenticated/regia'
     | '/invite/$token'
     | '/_authenticated/altro_/organizzazione'
+    | '/_authenticated/altro_/registro'
     | '/_authenticated/altro_/sicurezza'
     | '/_authenticated/altro_/simulatore'
     | '/_authenticated/dirette_/$inputId'
@@ -314,6 +327,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAltroOrganizzazioneRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/altro_/registro': {
+      id: '/_authenticated/altro_/registro'
+      path: '/altro/registro'
+      fullPath: '/altro/registro'
+      preLoaderRoute: typeof AuthenticatedAltroRegistroRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/altro_/sicurezza': {
       id: '/_authenticated/altro_/sicurezza'
       path: '/altro/sicurezza'
@@ -352,6 +372,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedMappaRoute: typeof AuthenticatedMappaRoute
   AuthenticatedRegiaRoute: typeof AuthenticatedRegiaRoute
   AuthenticatedAltroOrganizzazioneRoute: typeof AuthenticatedAltroOrganizzazioneRoute
+  AuthenticatedAltroRegistroRoute: typeof AuthenticatedAltroRegistroRoute
   AuthenticatedAltroSicurezzaRoute: typeof AuthenticatedAltroSicurezzaRoute
   AuthenticatedAltroSimulatoreRoute: typeof AuthenticatedAltroSimulatoreRoute
   AuthenticatedDiretteInputIdRoute: typeof AuthenticatedDiretteInputIdRoute
@@ -365,6 +386,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedMappaRoute: AuthenticatedMappaRoute,
   AuthenticatedRegiaRoute: AuthenticatedRegiaRoute,
   AuthenticatedAltroOrganizzazioneRoute: AuthenticatedAltroOrganizzazioneRoute,
+  AuthenticatedAltroRegistroRoute: AuthenticatedAltroRegistroRoute,
   AuthenticatedAltroSicurezzaRoute: AuthenticatedAltroSicurezzaRoute,
   AuthenticatedAltroSimulatoreRoute: AuthenticatedAltroSimulatoreRoute,
   AuthenticatedDiretteInputIdRoute: AuthenticatedDiretteInputIdRoute,

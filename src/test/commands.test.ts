@@ -29,7 +29,8 @@ describe("Who sees which command", () => {
   });
 
   it("lets an operator send live, record and mojo commands only on assigned inputs", () => {
-    for (const type of every) {
+    // Routing belongs to owner, admin and regia (see routing.test.ts).
+    for (const type of every.filter((item) => !item.startsWith("route."))) {
       expect(canSendCommand("operatore", type, true)).toBe(true);
       expect(canSendCommand("operatore", type, false)).toBe(false);
     }

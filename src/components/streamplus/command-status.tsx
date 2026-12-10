@@ -15,6 +15,30 @@ const view: Record<CommandStatus, { icon: LucideIcon; label: MessageKey; tone: s
   rejected: { icon: Ban, label: "cmd.phase.rejected", tone: "text-error" },
 };
 
+/** Outcome of a command as icon plus text: colour never tells it alone. */
+export function CommandPhaseBadge({
+  phase,
+  className,
+}: {
+  phase: CommandStatus;
+  className?: string | undefined;
+}) {
+  const { t } = useI18n();
+  const { icon: Icon, label, tone } = view[phase];
+  return (
+    <span
+      data-phase={phase}
+      className={cn("inline-flex items-center gap-1.5 text-xs font-semibold", tone, className)}
+    >
+      <Icon
+        aria-hidden="true"
+        className={cn("size-3.5 shrink-0", phase === "running" && "motion-safe:animate-spin")}
+      />
+      {t(label)}
+    </span>
+  );
+}
+
 export interface CommandStatusRowProps {
   /** The command in words, e.g. "Avvia diretta". */
   label: string;
@@ -28,8 +52,7 @@ export interface CommandStatusRowProps {
 
 /** One command and its real state: queued, running, done, failed with its error, expired. */
 export function CommandStatusRow({ label, phase, error, sentAt, className }: CommandStatusRowProps) {
-  const { t, localeTag } = useI18n();
-  const { icon: Icon, label: phaseLabel, tone } = view[phase];
+  const { localeTag } = useI18n();
   return (
     <li
       data-phase={phase}
@@ -39,13 +62,7 @@ export function CommandStatusRow({ label, phase, error, sentAt, className }: Com
       )}
     >
       <span className="min-w-0 text-sm font-semibold break-words">{label}</span>
-      <span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold", tone)}>
-        <Icon
-          aria-hidden="true"
-          className={cn("size-3.5 shrink-0", phase === "running" && "motion-safe:animate-spin")}
-        />
-        {t(phaseLabel)}
-      </span>
+      <CommandPhaseBadge phase={phase} />
       <span className="col-span-2 min-w-0 text-xs break-words text-text-muted">
         <span className="tabular-nums">{formatClock(sentAt, localeTag)}</span>
         {phase === "failed" && error ? ` · ${error}` : null}

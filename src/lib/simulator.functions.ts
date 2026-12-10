@@ -20,7 +20,7 @@ import {
 
 const org = (data: unknown) => z.object({ orgId: z.uuid() }).parse(data);
 
-/** Creates the fake StreamHub of the organization (8 inputs, 4 SDI outputs) when it has none. */
+/** Creates the fake StreamHub of the organization (8 inputs; 4 SDI, 2 NDI and 2 IP outputs) when it has none. */
 export const startSimulator = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(org)

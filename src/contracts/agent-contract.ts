@@ -388,5 +388,24 @@ export const COMMAND = {
   recordHubStart: "record.streamhub_start",
   /** GET /inputs/{id}/streamhubRecord/stop */
   recordHubStop: "record.streamhub_stop",
+  /** GET /inputs/{id}/playStream/{output}/enable: the input goes to an SDI output. */
+  routeSdi: "route.sdi",
+  /** GET /inputs/{id}/playIPStream/{output}/enable: the input goes to an IP output. */
+  routeIp: "route.ip",
 } as const;
 export type CommandType = (typeof COMMAND)[keyof typeof COMMAND];
+
+/**
+ * `params` of a route command: the row of `outputs` that receives the input of the command. The
+ * Agent calls StreamHub with that row's `hub_key` (output identifier for SDI, output name for IP).
+ * NDI outputs have no command yet: it will be `route.ndi`, never `route.ip`.
+ */
+export interface RouteParams {
+  output_id: string;
+}
+
+export function parseRouteParams(value: unknown): RouteParams | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const id = (value as Record<string, unknown>)["output_id"];
+  return typeof id === "string" && id.length > 0 ? { output_id: id } : null;
+}

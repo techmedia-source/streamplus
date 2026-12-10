@@ -1,7 +1,14 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowRight, FlaskConical, LogOut, ShieldCheck, UsersRound } from "lucide-react";
+import {
+  ArrowRight,
+  FlaskConical,
+  LogOut,
+  ScrollText,
+  ShieldCheck,
+  UsersRound,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -13,6 +20,7 @@ import { LocaleToggle, ThemeToggle } from "@/components/streamplus";
 import { useI18n } from "@/i18n";
 import { getCatalogAccess } from "@/lib/catalog-access.functions";
 import { errorKey } from "@/lib/errors";
+import { commandLogScope } from "@/lib/roles";
 import { canUseSimulator } from "@/lib/simulator";
 import { useSignOut } from "@/lib/session";
 
@@ -66,6 +74,8 @@ function More() {
     role: current?.role,
   });
 
+  const logScope = commandLogScope(current?.role);
+
   const [name, setName] = useState(profile?.displayName ?? "");
   const save = useMutation({
     mutationFn: () => saveProfile({ display_name: name.trim() }),
@@ -113,6 +123,15 @@ function More() {
               body={t("more.organization.body")}
             />
           </Link>
+          {logScope !== "none" ? (
+            <Link to="/altro/registro" className={rowClass}>
+              <RowBody
+                icon={ScrollText}
+                title={t("log.title")}
+                body={t(logScope === "own" ? "more.log.body.own" : "more.log.body")}
+              />
+            </Link>
+          ) : null}
         </div>
       </Panel>
 

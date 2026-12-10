@@ -3,10 +3,11 @@ import { useCallback, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import { useI18n } from "@/i18n";
+import type { OrgRole } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 import { DetailPanelContext } from "./detail-panel";
-import { navItems } from "./nav-items";
+import { navItemsFor } from "./nav-items";
 
 /**
  * App frame. Below 1024 px: top bar, content, bottom navigation. From 1024 px: sidebar on the
@@ -15,8 +16,11 @@ import { navItems } from "./nav-items";
 export function AppShell({
   children,
   headerEnd,
+  role,
 }: {
   children: ReactNode;
+  /** Role in the organization in use: sections it may not open are left out of the navigation. */
+  role?: OrgRole | undefined;
   /** Shown at the end of the top bar: the organization in use. */
   headerEnd?: ReactNode;
 }) {
@@ -28,6 +32,7 @@ export function AppShell({
     return () => setUsers((count) => count - 1);
   }, []);
   const slot = useMemo(() => ({ container, retain }), [container, retain]);
+  const items = navItemsFor(role);
 
   return (
     <DetailPanelContext.Provider value={slot}>
@@ -37,7 +42,7 @@ export function AppShell({
         className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 border-r border-line bg-surface p-3 lg:flex"
       >
         <p className="px-3 pt-2 pb-4 text-lg font-semibold">StreamPlus</p>
-        {navItems.map(({ to, label, icon: Icon }) => (
+        {items.map(({ to, label, icon: Icon }) => (
           <Link
             key={to}
             to={to}
@@ -71,9 +76,9 @@ export function AppShell({
 
       <nav
         aria-label={t("nav.aria")}
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {navItems.map(({ to, label, icon: Icon }) => (
+        {items.map(({ to, label, icon: Icon }) => (
           <Link
             key={to}
             to={to}

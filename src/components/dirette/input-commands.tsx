@@ -8,7 +8,8 @@ import {
   ParamSlider,
 } from "@/components/streamplus";
 import { COMMAND, type LiveInfo } from "@/contracts/agent-contract";
-import { useI18n, type MessageKey } from "@/i18n";
+import { useI18n } from "@/i18n";
+import { commandLabelKey, commandValue } from "@/lib/command-text";
 import {
   canSendCommand,
   commandPhase,
@@ -20,21 +21,6 @@ import { errorKey } from "@/lib/errors";
 import { useInputCommands, type CommandRow } from "@/lib/input-live";
 import type { InputStage, RecordingState } from "@/lib/inputs";
 import type { OrgRole } from "@/lib/roles";
-
-const commandLabel: Record<string, MessageKey> = {
-  [COMMAND.liveStart]: "cmd.liveStart",
-  [COMMAND.liveStop]: "cmd.liveStop",
-  [COMMAND.recordHubStart]: "cmd.recordHubStart",
-  [COMMAND.recordHubStop]: "cmd.recordHubStop",
-  [COMMAND.recordUnitStart]: "cmd.recordUnitStart",
-  [COMMAND.recordUnitStop]: "cmd.recordUnitStop",
-};
-
-const paramValue = (params: CommandRow["params"]): number | null => {
-  const value =
-    params !== null && typeof params === "object" && !Array.isArray(params) ? params["value"] : null;
-  return typeof value === "number" ? value : null;
-};
 
 /**
  * Commands of one input. Each one is a row in `commands`; its state is shown as it changes, and
@@ -78,14 +64,14 @@ export function InputCommands({
   const kbps = (value: number) => t("unit.kbps", { value: number(value) });
 
   const labelOf = (command: CommandRow) => {
-    const value = paramValue(command.params);
+    const value = commandValue(command.params);
     if (command.type === COMMAND.liveSetLatency) {
       return value === null ? t("cmd.setLatency") : t("cmd.setLatency.value", { value: ms(value) });
     }
     if (command.type === COMMAND.liveSetBitrate) {
       return value === null ? t("cmd.setBitrate") : t("cmd.setBitrate.value", { value: kbps(value) });
     }
-    const key = commandLabel[command.type];
+    const key = commandLabelKey(command.type);
     return key ? t(key) : command.type;
   };
 

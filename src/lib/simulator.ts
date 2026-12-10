@@ -31,7 +31,9 @@ export const SIM_TICK_MS = 2_000;
 /** A queued command is completed this long after it was sent. */
 export const SIM_COMMAND_DELAY_MS = 800;
 export const SIM_INPUT_COUNT = 8;
-export const SIM_OUTPUT_COUNT = 4;
+/** Outputs of the fake StreamHub, by kind. */
+export const SIM_OUTPUTS = { sdi: 4, ndi: 2, ip: 2 } as const;
+export const SIM_OUTPUT_COUNT = SIM_OUTPUTS.sdi + SIM_OUTPUTS.ndi + SIM_OUTPUTS.ip;
 /** Link samples of the fake StreamHub older than this are deleted at each refresh. */
 export const SIM_SAMPLE_RETENTION_MS = 10 * 60_000;
 /** Size of one transport packet of the fake stream, used to turn bitrate into packet counters. */
@@ -320,15 +322,48 @@ export function seedInputs(rand: () => number = Math.random): SimInput[] {
   });
 }
 
-export function seedOutputs() {
-  return Array.from({ length: SIM_OUTPUT_COUNT }, (_, index) => ({
-    kind: "sdi" as const,
+export interface SimOutputSeed {
+  kind: "sdi" | "ndi" | "ip";
+  /** What StreamHub calls the output: its identifier for SDI and NDI, its name for IP. */
+  hub_key: string;
+  name: string;
+  mode: string | null;
+  /** Locked on its input by StreamHub: the Regia shows a padlock and sends no command. */
+  lockstate: boolean;
+  /** Position in `seedInputs` of the input routed at the start, when there is one. */
+  inputIndex: number | null;
+}
+
+/**
+ * Outputs of the fake StreamHub: 4 SDI (the last one locked on its input), 2 NDI and 2 IP, some
+ * already carrying an input.
+ */
+export function seedOutputs(): SimOutputSeed[] {
+  const sdi = Array.from({ length: SIM_OUTPUTS.sdi }, (_, index): SimOutputSeed => {
+    const locked = index === SIM_OUTPUTS.sdi - 1;
+    return {
+      kind: "sdi",
+      hub_key: String(index + 1),
+      name: `SDI ${index + 1}`,
+      mode: "1080i50",
+      lockstate: locked,
+      inputIndex: locked ? 2 : index < 2 ? index : null,
+    };
+  });
+  const ndi = Array.from({ length: SIM_OUTPUTS.ndi }, (_, index): SimOutputSeed => ({
+    kind: "ndi",
     hub_key: String(index + 1),
-    name: `SDI ${index + 1}`,
-    mode: "1080i50",
-    /** Position in `seedInputs` of the input routed at the start, when there is one. */
-    inputIndex: index < 2 ? index : null,
+    name: `NDI ${index + 1}`,
+    mode: null,
+    lockstate: false,
+    inputIndex: index === 0 ? 0 : null,
   }));
+  const ipNames = ["YouTube", "Facebook"];
+  const ip = Array.from({ length: SIM_OUTPUTS.ip }, (_, index): SimOutputSeed => {
+    const name = ipNames[index] ?? `IP ${index + 1}`;
+    return { kind: "ip", hub_key: name, name, mode: "RTMP", lockstate: false, inputIndex: null };
+  });
+  return [...sdi, ...ndi, ...ip];
 }
 
 function stepLink(

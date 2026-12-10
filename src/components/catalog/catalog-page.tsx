@@ -6,6 +6,7 @@ import {
   AgentBanner,
   AgentSetupNotice,
   CommandButton,
+  CommandLogList,
   CommandStatusRow,
   CommandToast,
   ConfirmSheet,
@@ -24,6 +25,7 @@ import {
   ParamSlider,
   QualityLight,
   RecordingMark,
+  RoutingMatrix,
   showCommandToast,
   SignalBars,
   StaleNote,
@@ -32,6 +34,9 @@ import {
   Timecode,
   VuMeter,
   type CommandState,
+  type LogEntry,
+  type MatrixOutput,
+  type MatrixRow,
   type StreamStatus,
 } from "@/components/streamplus";
 import { EMPTY_INPUT_STATE, type InputState } from "@/contracts/agent-contract";
@@ -39,6 +44,7 @@ import { useI18n } from "@/i18n";
 import { useNow } from "@/lib/freshness";
 import { STAGE_ORDER } from "@/lib/inputs";
 import { DEFAULT_QUALITY_THRESHOLDS } from "@/lib/quality";
+import type { OutputKind, RouteCell } from "@/lib/routing";
 import { cn } from "@/lib/utils";
 
 const colorTokens = [
@@ -70,6 +76,55 @@ const commandStates: CommandState[] = ["pending", "success", "error", "timeout"]
 
 const demoButtonClass =
   "focus-ring inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-button border border-line-strong bg-surface px-4 text-sm font-semibold text-text";
+
+const matrixRows: MatrixRow[] = [
+  { id: "a", name: "Piazza Duomo", slot: "IN 1", stage: "live" },
+  { id: "b", name: "Inviata Senato", slot: "IN 2", stage: "live" },
+  { id: "c", name: "Studio mobile", slot: "IN 5", stage: "connected" },
+];
+const matrixGroups: { kind: OutputKind; outputs: MatrixOutput[] }[] = [
+  {
+    kind: "sdi",
+    outputs: [
+      { id: "s1", kind: "sdi", name: "SDI 1", locked: false, state: "playing", sourceName: "Piazza Duomo" },
+      { id: "s2", kind: "sdi", name: "SDI 2", locked: false, state: "stopped", sourceName: null },
+      { id: "s3", kind: "sdi", name: "SDI 3", locked: true, state: "playing", sourceName: "Inviata Senato" },
+    ],
+  },
+  {
+    kind: "ndi",
+    outputs: [
+      { id: "n1", kind: "ndi", name: "NDI 1", locked: false, state: "playing", sourceName: "Piazza Duomo" },
+    ],
+  },
+  {
+    kind: "ip",
+    outputs: [
+      { id: "i1", kind: "ip", name: "YouTube", locked: false, state: "error", sourceName: "Studio mobile" },
+    ],
+  },
+];
+const matrixCells: Record<string, RouteCell> = {
+  "a:s1": "current",
+  "b:s1": "pending",
+  "c:s1": "waiting",
+  "b:s3": "current",
+  "a:s3": "locked",
+  "c:s3": "locked",
+  "a:n1": "current",
+  "b:n1": "readonly",
+  "c:n1": "readonly",
+  "c:i1": "current",
+};
+const matrixCell = (row: MatrixRow, output: MatrixOutput): RouteCell =>
+  matrixCells[`${row.id}:${output.id}`] ?? "available";
+
+const logEntries: LogEntry[] = [
+  { id: "1", time: "10/12/2026, 20:41:07", user: "Rita Regia", input: "Piazza Duomo", command: "Manda su uscita SDI", params: "→ SDI 1 (SDI)", phase: "done", error: null, duration: "820 ms" },
+  { id: "2", time: "10/12/2026, 20:39:52", user: "Otto Operatore", input: "Inviata Senato", command: "Avvia diretta", params: null, phase: "failed", error: "StreamHub did not answer", duration: "1,4 s" },
+  { id: "3", time: "10/12/2026, 20:38:10", user: "Utente senza nome", input: "IN 5", command: "Latenza", params: "1.200 ms", phase: "expired", error: null, duration: null },
+  { id: "4", time: "10/12/2026, 20:37:44", user: "Olga Owner", input: "Studio mobile", command: "Ferma diretta", params: null, phase: "running", error: null, duration: null },
+];
 
 /** One catalog entry, rendered once in each theme. */
 function Showcase({
@@ -982,6 +1037,40 @@ export function CatalogPage() {
                 </span>
               }
             />
+          </div>
+        </Showcase>
+
+        <Showcase title="RoutingMatrix" description={t("catalog.matrix.desc")}>
+          <div className="grid gap-4">
+            <RoutingMatrix
+              caption="Demo"
+              rows={matrixRows}
+              groups={matrixGroups}
+              cell={matrixCell}
+              onPick={() => undefined}
+            />
+            <RoutingMatrix
+              caption="Demo"
+              rows={matrixRows.slice(0, 2)}
+              groups={matrixGroups.slice(0, 1)}
+              cell={matrixCell}
+              onPick={() => undefined}
+              stale
+            />
+            <RoutingMatrix
+              caption="Demo"
+              rows={[]}
+              groups={matrixGroups.slice(0, 1)}
+              cell={matrixCell}
+              onPick={() => undefined}
+            />
+          </div>
+        </Showcase>
+
+        <Showcase title="CommandLogList" description={t("catalog.log.desc")}>
+          <div className="grid gap-4">
+            <CommandLogList entries={logEntries} layout="table" />
+            <CommandLogList entries={logEntries.slice(0, 2)} layout="cards" />
           </div>
         </Showcase>
 

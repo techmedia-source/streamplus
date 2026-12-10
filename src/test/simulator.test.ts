@@ -49,13 +49,18 @@ describe("Simulator access", () => {
 });
 
 describe("Fake StreamHub", () => {
-  it("has 8 inputs and 4 SDI outputs", () => {
+  it("has 8 inputs and 4 SDI, 2 NDI and 2 IP outputs, one SDI locked on its input", () => {
     const inputs = seedInputs(() => 0.5);
     expect(inputs).toHaveLength(8);
     expect(new Set(inputs.map((input) => input.hub_index)).size).toBe(8);
     const outputs = seedOutputs();
-    expect(outputs).toHaveLength(4);
-    expect(outputs.every((output) => output.kind === "sdi")).toBe(true);
+    const count = (kind: string) => outputs.filter((output) => output.kind === kind).length;
+    expect([count("sdi"), count("ndi"), count("ip")]).toEqual([4, 2, 2]);
+    const locked = outputs.filter((output) => output.lockstate);
+    expect(locked.map((output) => output.name)).toEqual(["SDI 4"]);
+    expect(locked[0]?.inputIndex).not.toBeNull();
+    // StreamHub knows an output by (kind, key): no two outputs share it.
+    expect(new Set(outputs.map((output) => `${output.kind}:${output.hub_key}`)).size).toBe(8);
   });
 
   it("refreshes every 2 seconds and completes commands after 800 ms", () => {

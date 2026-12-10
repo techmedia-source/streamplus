@@ -41,6 +41,7 @@ use the editor.
 - `/catalog` access is decided by `canViewCatalog` in `src/lib/catalog-access.ts`, called from a server function. Why: one gate for dev environments and admins.
 - The backend is the user's own Supabase project (EU), never Lovable Cloud: do not call the Cloud enable tool. Why: explicit owner decision.
 - Every app section lives under `src/routes/_authenticated/` and is framed by `AppShell` (`src/components/shell`); the section list is `navItems`, shared by bottom navigation and sidebar. Why: one frame and one gate for the whole app.
+- A section limited to some roles sets `visibleTo` in `navItems` (read through `navItemsFor`) and shows its own "restricted" notice on direct access. Why: hidden entry and page agree; the database still decides.
 - PWA is manifest-only (`public/manifest.webmanifest`); no service worker until offline support is built with the PWA skill. Why: service workers break previews.
 - Access rules (who sees, invites, changes or removes whom) are enforced in the database: triggers on `memberships` plus SECURITY DEFINER functions. `src/lib/roles.ts` mirrors them only to hide controls. Why: the interface is never the real check.
 - Clients never insert `memberships`, `organizations` or `invitations`: rows come from `create_organization`, `accept_invitation`, `create_invitation`. Why: one audited path per rule.

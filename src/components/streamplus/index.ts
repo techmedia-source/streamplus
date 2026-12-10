@@ -25,3 +25,11 @@ export { CommandButton, type CommandButtonProps } from "./command-button";
 export { CommandStatusRow, type CommandStatusRowProps } from "./command-status";
 export { LinkChart, type LinkChartProps } from "./link-chart";
 export { ParamSlider, type ParamSliderProps } from "./param-slider";
+export { CommandPhaseBadge } from "./command-status";
+export { CommandLogList, type CommandLogListProps, type LogEntry } from "./command-log-list";
+export {
+  RoutingMatrix,
+  type MatrixOutput,
+  type MatrixRow,
+  type RoutingMatrixProps,
+} from "./routing-matrix";

@@ -27,6 +27,7 @@ describe("App routing", () => {
   it.each([
     ["/altro/sicurezza", "/_authenticated/altro_/sicurezza"],
     ["/altro/organizzazione", "/_authenticated/altro_/organizzazione"],
+    ["/altro/registro", "/_authenticated/altro_/registro"],
   ])("keeps %s behind the sign-in gate", (path, routeId) => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 

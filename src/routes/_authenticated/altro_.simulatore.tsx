@@ -314,8 +314,9 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
         supabase.from("inputs").select("*").eq("streamhub_id", hubId).order("hub_index"),
         supabase
           .from("outputs")
-          .select("id, name, status, input_id, hub_key")
+          .select("id, name, status, input_id, hub_key, kind, lockstate")
           .eq("streamhub_id", hubId)
+          .order("kind")
           .order("hub_key"),
       ]);
       if (inputs.error) throw inputs.error;
@@ -675,7 +676,13 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
               key={output.id}
               className="grid grid-cols-1 gap-0.5 rounded-button border border-line bg-bg px-3 py-2"
             >
-              <span className="text-sm font-semibold">{output.name}</span>
+              <span className="flex items-center gap-1.5 text-sm font-semibold">
+                {output.name}
+                <span className="text-xs font-medium text-text-muted">
+                  {output.kind.toUpperCase()}
+                  {output.lockstate ? ` · ${t("regia.output.locked")}` : ""}
+                </span>
+              </span>
               <span className="truncate text-xs text-text-muted">{sourceName(output.input_id)}</span>
             </li>
           ))}

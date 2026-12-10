@@ -16,6 +16,9 @@ const KNOWN: Record<string, MessageKey> = {
   invite_expired: "invite.status.expired",
   invite_email_mismatch: "err.inviteEmail",
   email_not_confirmed: "err.emailNotConfirmed",
+  command_output_locked: "err.outputLocked",
+  command_wrong_output: "err.outputGone",
+  command_not_available: "err.commandUnavailable",
   // Sign-in service codes
   invalid_credentials: "err.invalidCredentials",
   weak_password: "err.weakPassword",

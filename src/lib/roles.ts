@@ -21,6 +21,21 @@ export function canInstallAgent(actor: OrgRole | undefined): boolean {
   return actor === "owner" || actor === "admin";
 }
 
+/** Owner, admin and regia direct the broadcast: they route inputs to outputs and assign inputs. */
+export function canDirect(actor: OrgRole | undefined): boolean {
+  return actor === "owner" || actor === "admin" || actor === "regia";
+}
+
+/**
+ * What a member reads of the command log: owner, admin and regia everything, an operator only the
+ * commands they sent, a viewer nothing. Mirror of the database function `command_read_scope`.
+ */
+export type CommandLogScope = "all" | "own" | "none";
+export function commandLogScope(actor: OrgRole | undefined): CommandLogScope {
+  if (canDirect(actor)) return "all";
+  return actor === "operatore" ? "own" : "none";
+}
+
 /** Roles the actor may give: an owner any role, an admin up to admin, everyone else none. */
 export function assignableRoles(actor: OrgRole | undefined): OrgRole[] {
   if (actor === "owner") return [...ORG_ROLES];
