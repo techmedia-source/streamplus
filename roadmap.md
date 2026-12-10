@@ -14,3 +14,10 @@ Schermata Dirette fatta: lista ordinata, multiviewer 2x2/3x3/4x4, filtri nell'in
 - [ ] Prova della schermata Dirette con l'account vero e il Simulatore aperto: da qui non si possono aprire sessioni sul Supabase dell'utente.
 - [ ] Comandi nel dettaglio dell'ingresso e sessioni di visione (watch_sessions) all'apertura del dettaglio: prompt 4.
 - [ ] Specifica dell'Agent: aggiornare updated_at di ogni ingresso a ogni ciclo, scrivere la miniatura e preview_updated_at, e definire la forma di inputs.state (bitrate, latenza, link) che il dettaglio legge.
+
+In attesa del "procedi" dell'utente (API StreamHub 3.3.0 ricevuta, destinazione del link decisa):
+
+- [ ] Freschezza da agents.last_poll_at (scritto da Agent e simulatore a ogni ciclo riuscito): ingresso grigio oltre 10 s; inputs.updated_at non più aggiornato a ogni ciclo.
+- [ ] src/contracts/agent-contract.ts con i tipi di inputs.state (liveInfo, links, streamStats) dall'API 3.3.0; simulatore e dettaglio solo su questi tipi.
+- [ ] Agent mai collegato: "Agent non ancora installato"; per owner e admin link a Impostazioni → StreamHub → procedura guidata di quello StreamHub, con pagina segnaposto "Procedura guidata in arrivo" (la procedura vera è il prompt 7); per gli altri ruoli nessun link e testo "chiedi a un admin dell'organizzazione".
+- [ ] Da confermare con l'utente: testo "StreamHub non risponde" quando l'Agent è vivo ma il ciclo non riesce; gruppo di streamStats su cui calcolare la perdita residua (proposto: ip).
