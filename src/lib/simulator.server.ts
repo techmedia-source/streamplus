@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database, Json } from "@/integrations/supabase/types";
 
+import { activeLinkCount, parseInputState } from "@/contracts/agent-contract";
+
 import { isPreviewHost } from "./environment";
 import { PREVIEW_BUCKET, previewPath } from "./inputs";
 import { thresholdsFrom } from "./quality";
@@ -15,7 +17,6 @@ import {
   stepInput,
   wantsPreview,
   type SimInput,
-  type SimState,
 } from "./simulator";
 
 type Client = SupabaseClient<Database>;
@@ -106,10 +107,9 @@ async function completeDueCommands(db: Client, hubId: string, onlyId?: string): 
         .eq("id", command.input_id)
         .maybeSingle();
       if (input.data) {
-        const links = (input.data.state as Partial<SimState> | null)?.links ?? [];
         effect = commandEffect(command.type, {
           ...input.data,
-          active_links: links.filter((link) => link.rx_kbps > 0).length,
+          active_links: activeLinkCount(parseInputState(input.data.state).links),
         });
       }
     }
@@ -152,9 +152,15 @@ export async function tickSimulatedHub(orgId: string) {
   if (settings.error) throw new Error(settings.error.message);
   const thresholds = thresholdsFrom(settings.data);
 
+  const now = Date.now();
   const stepped = current.data.map((row) => ({
     id: row.id,
-    next: stepInput(row as unknown as SimInput, Math.random, thresholds),
+    next: stepInput(
+      { ...(row as unknown as SimInput), state: parseInputState(row.state) },
+      Math.random,
+      thresholds,
+      now,
+    ),
   }));
 
   const applied = await db.rpc("sim_apply_tick", {
@@ -176,13 +182,13 @@ export async function tickSimulatedHub(orgId: string) {
     _samples: json(
       stepped.flatMap(({ id, next }) =>
         next.state.links
-          .filter((link) => link.rx_kbps > 0)
+          .filter((link) => link.rx_bitrate > 0)
           .map((link) => ({
             input_id: id,
             link_name: link.name,
-            rx_kbps: link.rx_kbps,
-            rtt_ms: link.rtt_ms,
-            loss_pct: link.loss_pct,
+            rx_kbps: link.rx_bitrate,
+            rtt_ms: link.rtt,
+            loss_pct: link.rx_percent_lost,
           })),
       ),
     ),

@@ -1,3 +1,5 @@
+import type { LinkStatistic } from "@/contracts/agent-contract";
+
 /** Grade of a contribution, as stored in `inputs.quality`. */
 export type Quality = "good" | "warn" | "bad";
 
@@ -25,18 +27,11 @@ export const DEFAULT_QUALITY_THRESHOLDS: QualityThresholds = {
 export const MIN_LINK_SHARE = 0.5;
 
 export interface StreamHealth {
-  /** Loss left in the stream after recovery (streamStats rx_lost_packets), in percent. */
+  /** Loss left in the stream after recovery, in percent: `residualLossPct` of the Agent contract. */
   residualLossPct: number;
   activeLinks: number;
   /** Active links when the live started; null when there is no live to compare with. */
   linksAtStart: number | null;
-}
-
-/** Residual loss in percent from the stream counters: lost packets over all expected packets. */
-export function residualLossPct(lostPackets: number, receivedPackets: number): number {
-  const expected = lostPackets + receivedPackets;
-  if (expected <= 0 || lostPackets <= 0) return 0;
-  return (lostPackets / expected) * 100;
 }
 
 /**
@@ -62,6 +57,11 @@ export interface LinkHealth {
   rx_kbps: number;
   rtt_ms: number;
   loss_pct: number;
+}
+
+/** A StreamHub link as the single-link thresholds read it. */
+export function linkHealth(link: LinkStatistic): LinkHealth {
+  return { rx_kbps: link.rx_bitrate, rtt_ms: link.rtt, loss_pct: link.rx_percent_lost };
 }
 
 /** Colour of one link only; null for a link that carries nothing. */

@@ -18,6 +18,10 @@ export interface AgentRow {
   id: string;
   streamhub_id: string;
   last_seen_at: string | null;
+  /** Time of the last successful StreamHub poll: the freshness of the StreamHub's inputs. */
+  last_poll_at: string | null;
+  hub_status: string | null;
+  hub_last_error: string | null;
   status: string;
 }
 export interface LiveBoard {
@@ -33,7 +37,8 @@ const AGENTS_RESYNC_MS = 5_000;
 export const boardKey = (orgId: string) => ["live", orgId, "board"] as const;
 export const agentsKey = (orgId: string) => ["live", orgId, "agents"] as const;
 
-const AGENT_COLUMNS = "id, streamhub_id, last_seen_at, status";
+const AGENT_COLUMNS =
+  "id, streamhub_id, last_seen_at, last_poll_at, hub_status, hub_last_error, status";
 
 function upsert<T extends { id: string }>(rows: T[], row: T): T[] {
   const index = rows.findIndex((item) => item.id === row.id);
@@ -97,6 +102,9 @@ export function useLiveBoard(orgId: string) {
         id: row.id,
         streamhub_id: row.streamhub_id,
         last_seen_at: row.last_seen_at ?? null,
+        last_poll_at: row.last_poll_at ?? null,
+        hub_status: row.hub_status ?? null,
+        hub_last_error: row.hub_last_error ?? null,
         status: row.status ?? "offline",
       };
       queryClient.setQueryData<AgentRow[]>(agentsKey(orgId), (current) =>

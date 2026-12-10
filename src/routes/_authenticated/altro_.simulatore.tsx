@@ -20,6 +20,7 @@ import { useAccess } from "@/components/account/access-context";
 import { ActionButton, FormError, Panel } from "@/components/account/fields";
 import { ConfirmSheet, FreshnessIndicator, StatusBadge } from "@/components/streamplus";
 import type { StreamStatus } from "@/components/streamplus/status";
+import { activeLinkCount, parseInputState, totalRxBitrate } from "@/contracts/agent-contract";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useI18n, type MessageKey } from "@/i18n";
@@ -36,7 +37,6 @@ import {
   SIM_PREVIEW_MS,
   SIM_TICK_MS,
   wantsPreview,
-  type SimState,
 } from "@/lib/simulator";
 import {
   completeSimulatorCommand,
@@ -390,8 +390,9 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
         {state.isError ? <FormError>{t(errorKey(state.error))}</FormError> : null}
         <ul className="grid grid-cols-1 gap-2">
           {inputs.map((input) => {
-            const sim = input.state as Partial<SimState> | null;
-            const bitrate = sim?.bitrate_kbps ?? 0;
+            const { links, agent } = parseInputState(input.state);
+            const bitrate = totalRxBitrate(links);
+            const active = activeLinkCount(links);
             const connected = input.connection_status === CONNECTION.connected;
             return (
               <li
@@ -409,20 +410,17 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
                   </span>
                   <span>{formatBitrate(bitrate, localeTag)}</span>
                   {input.quality ? <span>{t(`sim.quality.${input.quality}`)}</span> : null}
-                  {connected && sim?.active_links !== undefined ? (
+                  {connected ? (
                     <span>
-                      {sim.links_at_start
-                        ? t("sim.links.ofStart", {
-                            active: sim.active_links,
-                            start: sim.links_at_start,
-                          })
-                        : t("sim.links", { active: sim.active_links })}
+                      {agent.links_at_start
+                        ? t("sim.links.ofStart", { active, start: agent.links_at_start })
+                        : t("sim.links", { active })}
                     </span>
                   ) : null}
-                  {connected && sim?.residual_loss_pct !== undefined ? (
+                  {connected && agent.residual_loss_pct !== null ? (
                     <span>
                       {t("sim.residualLoss", {
-                        value: formatPercent(sim.residual_loss_pct, localeTag),
+                        value: formatPercent(agent.residual_loss_pct, localeTag),
                       })}
                     </span>
                   ) : null}

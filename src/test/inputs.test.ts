@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { canInstallAgent } from "@/lib/roles";
+
 import { STALE_AFTER_MS } from "@/lib/freshness";
 import {
   AGENT_OFFLINE_AFTER_MS,
@@ -7,6 +9,8 @@ import {
   GRID_SIZES,
   inputName,
   inputStage,
+  agentOfHub,
+  hubLink,
   isAgentUnreachable,
   isPreviewFresh,
   moveInGrid,
@@ -91,7 +95,55 @@ describe("Agent and data age", () => {
     const now = 1_000_000;
     expect(isAgentUnreachable(now - 15_000, now)).toBe(false);
     expect(isAgentUnreachable(now - 15_001, now)).toBe(true);
-    expect(isAgentUnreachable(null, now)).toBe(true);
+    // Never seen is "not installed yet", not an alarm.
+    expect(isAgentUnreachable(null, now)).toBe(false);
+  });
+
+  const now = 1_000_000;
+  const at = (ago: number) => new Date(now - ago).toISOString();
+  const agent = (seenAgo: number | null, pollAgo: number | null, hub_status: string | null = "ok") => ({
+    streamhub_id: "hub",
+    last_seen_at: seenAgo === null ? null : at(seenAgo),
+    last_poll_at: pollAgo === null ? null : at(pollAgo),
+    hub_status,
+  });
+
+  it("takes the freshness of an input from the last successful poll of its StreamHub", () => {
+    expect(hubLink(agent(1_000, 10_000), now)).toMatchObject({ state: "ok", dataAt: now - 10_000 });
+    expect(hubLink(agent(1_000, 10_001), now).state).not.toBe("ok");
+  });
+
+  it("says StreamHub is not responding when the Agent is alive but its polls fail", () => {
+    expect(hubLink(agent(1_000, 30_000, "unreachable"), now).state).toBe("hub_unreachable");
+    expect(hubLink(agent(1_000, 30_000, "auth_error"), now).state).toBe("hub_auth_error");
+    expect(hubLink(agent(1_000, null, "unreachable"), now).state).toBe("hub_unreachable");
+  });
+
+  it("says the Agent is unreachable when the Agent itself went silent", () => {
+    expect(hubLink(agent(30_000, 30_000), now).state).toBe("agent_unreachable");
+    expect(hubLink(agent(30_000, 30_000, "unreachable"), now).state).toBe("agent_unreachable");
+  });
+
+  it("says the Agent is not installed yet when it never reported", () => {
+    expect(hubLink(undefined, now)).toEqual({ state: "not_installed", dataAt: null, lastSeenAt: null });
+    expect(hubLink(agent(null, null, null), now).state).toBe("not_installed");
+  });
+
+  it("uses the Agent that reported last when a StreamHub has several", () => {
+    const old = { ...agent(60_000, 60_000), id: "old" };
+    const fresh = { ...agent(1_000, 1_000), id: "fresh" };
+    const other = { ...agent(0, 0), id: "other", streamhub_id: "hub-2" };
+    expect(agentOfHub([old, fresh, other], "hub")?.id).toBe("fresh");
+    expect(agentOfHub([other], "hub")).toBeUndefined();
+  });
+
+  it("lets only owner and admin install the Agent", () => {
+    expect(canInstallAgent("owner")).toBe(true);
+    expect(canInstallAgent("admin")).toBe(true);
+    for (const role of ["regia", "operatore", "viewer"] as const) {
+      expect(canInstallAgent(role)).toBe(false);
+    }
+    expect(canInstallAgent(undefined)).toBe(false);
   });
 });
 

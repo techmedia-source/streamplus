@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  activeLinkCount,
+  parseInputState,
+  residualLossPct,
+  STREAM_STATS_GROUPS,
+  totalRxBitrate,
+} from "@/contracts/agent-contract";
+
+import {
   canUseSimulator,
   CHANNEL,
   commandEffect,
@@ -56,45 +64,46 @@ describe("Fake StreamHub", () => {
     const next = stepInput(live, () => 0.9);
     expect(next.connection_status).toBe(CONNECTION.connected);
     expect(next.lat).not.toBe(live.lat);
-    expect(next.state.bitrate_kbps).toBe(
-      next.state.links.reduce((sum, link) => sum + link.rx_kbps, 0),
-    );
+    expect(totalRxBitrate(next.state.links)).toBeGreaterThan(0);
+    expect(next.state.liveInfo?.delay).toBe(1500);
     expect(next.quality).not.toBeNull();
 
     const still = stepInput(off, () => 0.9);
     expect(still.connection_status).toBe(CONNECTION.disconnected);
     expect(still.quality).toBeNull();
-    expect(still.state.bitrate_kbps).toBe(0);
+    expect(totalRxBitrate(still.state.links)).toBe(0);
+    expect(still.state.liveInfo).toBeNull();
+    expect(still.state.streamStats).toBeNull();
   });
 
   it("remembers the links a live started with and grades it on the links it lost", () => {
     const [live] = seedInputs(() => 0.5);
     if (!live) throw new Error("seed");
-    expect(live.state.links_at_start).toBe(4);
+    expect(live.state.agent.links_at_start).toBe(4);
     // Two of four links gone: at least one lost, but not fewer than half.
     const two = {
       ...live,
       state: {
         ...live.state,
         links: live.state.links.map((link, index) =>
-          index < 2 ? { ...link, rx_kbps: 0, rtt_ms: 0, loss_pct: 0 } : link,
+          index < 2 ? { ...link, rx_bitrate: 0, rtt: 0, rx_percent_lost: 0 } : link,
         ),
       },
     };
     const next = stepInput(two, () => 0.9);
-    expect(next.state.active_links).toBe(2);
-    expect(next.state.links_at_start).toBe(4);
+    expect(activeLinkCount(next.state.links)).toBe(2);
+    expect(next.state.agent.links_at_start).toBe(4);
     expect(next.quality).toBe("warn");
   });
 
   it("forgets the starting links when the live ends and sets them when one starts", () => {
     const [live, , , idle] = seedInputs(() => 0.5);
     if (!live || !idle) throw new Error("seed");
-    expect(idle.state.links_at_start).toBeNull();
+    expect(idle.state.agent.links_at_start).toBeNull();
     const stopped = stepInput({ ...live, channel_status: CHANNEL.idle }, () => 0.9);
-    expect(stopped.state.links_at_start).toBeNull();
+    expect(stopped.state.agent.links_at_start).toBeNull();
     const started = stepInput({ ...idle, channel_status: CHANNEL.running }, () => 0.9);
-    expect(started.state.links_at_start).toBe(2);
+    expect(started.state.agent.links_at_start).toBe(2);
     expect(started.quality).toBe("good");
   });
 
@@ -106,16 +115,45 @@ describe("Fake StreamHub", () => {
     };
     expect(commandEffect("live.start", { ...on, active_links: 3 })).toEqual({
       channel_status: CHANNEL.running,
-      state: { links_at_start: 3 },
+      links_at_start: 3,
     });
     expect(commandEffect("live.stop", on)).toEqual({
       channel_status: CHANNEL.idle,
-      state: { links_at_start: null },
+      links_at_start: null,
     });
     expect(commandEffect("record.start", on)).toEqual({ recorder_status: RECORDER.running });
     expect(commandEffect("live.set_bitrate", on)).toEqual({});
     expect(
       commandEffect("live.start", { ...on, connection_status: CONNECTION.disconnected }),
     ).toEqual({});
+  });
+
+  it("writes inputs.state only in the shape of the Agent contract", () => {
+    const [live] = seedInputs(() => 0.5);
+    if (!live) throw new Error("seed");
+    const next = stepInput(live, () => 0.9, undefined, 10_000);
+    expect(Object.keys(next.state).sort()).toEqual(["agent", "links", "liveInfo", "streamStats"]);
+    expect(Object.keys(next.state.streamStats ?? {}).every((group) =>
+      (STREAM_STATS_GROUPS as readonly string[]).includes(group),
+    )).toBe(true);
+    // What the database stores reads back unchanged through the contract.
+    expect(parseInputState(JSON.parse(JSON.stringify(next.state)))).toEqual(next.state);
+  });
+
+  it("computes the residual loss as the Agent does, on the ip counters over 10 seconds", () => {
+    const [live] = seedInputs(() => 0.5);
+    if (!live) throw new Error("seed");
+    let current = live;
+    for (let tick = 1; tick <= 8; tick += 1) {
+      current = stepInput(current, () => 0.9, undefined, tick * SIM_TICK_MS);
+    }
+    const readings = current.state.agent.loss_readings ?? [];
+    // Readings older than 10 seconds are dropped: 6 polls, 2 seconds apart.
+    expect(readings).toHaveLength(6);
+    expect(readings.at(-1)?.rx_packets).toBe(current.state.streamStats?.ip?.[0]?.rx_packets);
+    expect(current.state.agent.residual_loss_pct).toBeCloseTo(
+      residualLossPct(readings, 8 * SIM_TICK_MS) ?? Number.NaN,
+      3,
+    );
   });
 });

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import {
   AgentBanner,
+  AgentSetupNotice,
   CommandToast,
   ConfirmSheet,
   ConfirmSheetBody,
@@ -21,6 +22,7 @@ import {
   RecordingMark,
   showCommandToast,
   SignalBars,
+  StaleNote,
   StatusBadge,
   ThemeToggle,
   Timecode,
@@ -28,6 +30,7 @@ import {
   type CommandState,
   type StreamStatus,
 } from "@/components/streamplus";
+import { EMPTY_INPUT_STATE, type InputState } from "@/contracts/agent-contract";
 import { useI18n } from "@/i18n";
 import { useNow } from "@/lib/freshness";
 import { STAGE_ORDER } from "@/lib/inputs";
@@ -427,20 +430,33 @@ function InputCards({ base }: { base: number }) {
   );
 }
 
-const demoTelemetry = {
-  video: "1080i50",
-  bitrateKbps: 6400,
-  latencyMs: 1500,
-  batteryPct: 82,
-  activeLinks: 3,
-  linksAtStart: 4,
-  residualLossPct: 0.12,
+const demoLink = (name: string, rx: number, rtt: number, loss: number) => ({
+  name,
+  rx_bitrate: rx,
+  tx_bitrate: Math.round(rx * 0.02),
+  rtt,
+  owdR: Math.round(rtt / 2),
+  rx_percent_lost: loss,
+  rx_lost_nb_packets: 0,
+  tx_percent_lost: 0,
+  tx_lost_nb_packets: 0,
+  recv_packets: 0,
+  recv_bytes: 0,
+  send_packets: 0,
+  send_bytes: 0,
+});
+
+/** Fake `inputs.state`, in the shape of the Agent contract. */
+const demoState: InputState = {
+  liveInfo: { resolution: "HDTV_1080I", videoFrequency: "FR_50_HZ", delay: 1500 },
   links: [
-    { name: "5G-1", rx_kbps: 2600, rtt_ms: 48, loss_pct: 0.2 },
-    { name: "5G-2", rx_kbps: 2100, rtt_ms: 210, loss_pct: 1.8 },
-    { name: "LTE-1", rx_kbps: 1700, rtt_ms: 520, loss_pct: 6.4 },
-    { name: "Wi-Fi", rx_kbps: 0, rtt_ms: 0, loss_pct: 0 },
+    demoLink("5G-1", 2600, 48, 0),
+    demoLink("5G-2", 2100, 210, 2),
+    demoLink("LTE-1", 1700, 520, 6),
+    demoLink("Wi-Fi", 0, 0, 0),
   ],
+  streamStats: null,
+  agent: { links_at_start: 4, residual_loss_pct: 0.12 },
 };
 
 function TileDemo({ base }: { base: number }) {
@@ -517,6 +533,51 @@ function TileDemo({ base }: { base: number }) {
           previewSrc={null}
           updatedAt={base - 4000}
           now={base}
+        />
+        <InputTile
+          name="Napoli · Lungomare"
+          slot="IN 3"
+          stage="live"
+          quality="good"
+          recording="off"
+          previewSrc={null}
+          updatedAt={base - 23_000}
+          now={base}
+          staleReason="hub_unreachable"
+        />
+        <InputTile
+          name="Genova · Porto Antico"
+          slot="IN 7"
+          stage="connected"
+          quality="good"
+          recording="off"
+          previewSrc={null}
+          updatedAt={base - 61_000}
+          now={base}
+          staleReason="hub_auth_error"
+        />
+        <InputTile
+          name="Bari · Fiera"
+          slot="IN 9"
+          stage="free"
+          quality={null}
+          recording="off"
+          previewSrc={null}
+          updatedAt={null}
+          now={base}
+          staleReason="not_installed"
+          canInstall
+        />
+        <InputTile
+          name="Bari · Stazione"
+          slot="IN 10"
+          stage="free"
+          quality={null}
+          recording="off"
+          previewSrc={null}
+          updatedAt={null}
+          now={base}
+          staleReason="not_installed"
         />
       </div>
     </div>
@@ -721,9 +782,36 @@ export function CatalogPage() {
           <AgentBanner
             agents={[
               { hubName: "StreamHub Roma", lastSeenAt: base - 42_000 },
-              { hubName: "StreamHub Milano", lastSeenAt: null },
+              { hubName: "StreamHub Milano", lastSeenAt: base - 190_000 },
             ]}
           />
+        </Showcase>
+
+        <Showcase title="AgentSetupNotice" description={t("catalog.setupNotice.desc")}>
+          <div className="grid gap-3">
+            <AgentSetupNotice
+              hubs={[
+                { id: "bari", name: "StreamHub Bari" },
+                { id: "genova", name: "StreamHub Genova" },
+              ]}
+              action={() => (
+                <span className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-info underline underline-offset-4">
+                  {t("agent.notInstalled.open")}
+                </span>
+              )}
+            />
+            <AgentSetupNotice hubs={[{ id: "bari", name: "StreamHub Bari" }]} />
+          </div>
+        </Showcase>
+
+        <Showcase title="StaleNote" description={t("catalog.staleNote.desc")}>
+          <div className="grid gap-2">
+            <StaleNote reason="agent_unreachable" updatedAt={base - 47_000} />
+            <StaleNote reason="hub_unreachable" updatedAt={base - 23_000} />
+            <StaleNote reason="hub_auth_error" updatedAt={base - 61_000} />
+            <StaleNote reason="not_installed" updatedAt={null} canInstall />
+            <StaleNote reason="not_installed" updatedAt={null} />
+          </div>
         </Showcase>
 
         <Showcase title="InputDetail" description={t("catalog.detail.desc")}>
@@ -737,7 +825,7 @@ export function CatalogPage() {
               quality="warn"
               recording="on"
               previewSrc={null}
-              telemetry={demoTelemetry}
+              state={demoState}
               thresholds={DEFAULT_QUALITY_THRESHOLDS}
               product="PRO460"
               firmware="3.9.1"
@@ -759,11 +847,47 @@ export function CatalogPage() {
               recording="error"
               previewSrc={null}
               message="Video signal lost"
-              telemetry={demoTelemetry}
+              state={demoState}
               thresholds={DEFAULT_QUALITY_THRESHOLDS}
               product="AIR320"
               updatedAt={base - 47_000}
               now={base}
+            />
+            <InputDetail
+              className="max-w-100 rounded-card border border-line bg-surface p-4"
+              name="Napoli · Lungomare"
+              slot="IN 3"
+              hubName="StreamHub Napoli"
+              stage="live"
+              quality="good"
+              recording="off"
+              previewSrc={null}
+              state={demoState}
+              thresholds={DEFAULT_QUALITY_THRESHOLDS}
+              updatedAt={base - 23_000}
+              now={base}
+              staleReason="hub_unreachable"
+            />
+            <InputDetail
+              className="max-w-100 rounded-card border border-line bg-surface p-4"
+              name="Bari · Fiera"
+              slot="IN 9"
+              hubName="StreamHub Bari"
+              stage="free"
+              quality={null}
+              recording="off"
+              previewSrc={null}
+              state={EMPTY_INPUT_STATE}
+              thresholds={DEFAULT_QUALITY_THRESHOLDS}
+              updatedAt={null}
+              now={base}
+              staleReason="not_installed"
+              canInstall
+              installAction={
+                <span className="inline-flex min-h-11 items-center text-sm font-semibold text-info underline underline-offset-4">
+                  {t("agent.notInstalled.open")}
+                </span>
+              }
             />
           </div>
         </Showcase>

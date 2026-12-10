@@ -1,25 +1,25 @@
-import {
-  CircleCheck,
-  CircleDashed,
-  OctagonAlert,
-  ServerOff,
-  TriangleAlert,
-  X,
-} from "lucide-react";
+import { CircleCheck, CircleDashed, OctagonAlert, TriangleAlert, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useI18n, type MessageKey } from "@/i18n";
-import { formatBitrate, formatClock } from "@/lib/format";
+import {
+  activeLinkCount,
+  totalRxBitrate,
+  videoFormatLabel,
+  type InputState,
+} from "@/contracts/agent-contract";
+import { formatBitrate } from "@/lib/format";
 import { isStale } from "@/lib/freshness";
-import type { InputStage, InputTelemetry, RecordingState } from "@/lib/inputs";
-import { linkQuality, type Quality, type QualityThresholds } from "@/lib/quality";
+import type { InputStage, RecordingState, StaleReason } from "@/lib/inputs";
+import { linkHealth, linkQuality, type Quality, type QualityThresholds } from "@/lib/quality";
 import { cn } from "@/lib/utils";
 
 import { FreshnessIndicator } from "./freshness-indicator";
 import { InputPreview } from "./input-preview";
 import { InputStageBadge } from "./input-stage-badge";
 import { QualityLight } from "./quality-light";
+import { StaleNote } from "./stale-note";
 
 export interface InputDetailProps {
   name: string;
@@ -31,7 +31,8 @@ export interface InputDetailProps {
   recording: RecordingState;
   previewSrc: string | null;
   message?: string | null | undefined;
-  telemetry: InputTelemetry;
+  /** `inputs.state`, in the shape of the Agent contract. */
+  state: InputState;
   thresholds: QualityThresholds;
   product?: string | null | undefined;
   firmware?: string | null | undefined;
@@ -39,8 +40,15 @@ export interface InputDetailProps {
   missionId?: string | null | undefined;
   lat?: number | null | undefined;
   lon?: number | null | undefined;
-  updatedAt: number;
+  /** Time of the last successful poll of the input's StreamHub; null when there never was one. */
+  updatedAt: number | null;
   now: number;
+  /** Why the data is old. */
+  staleReason?: StaleReason | undefined;
+  /** The signed-in person may install the Agent (owner, admin). */
+  canInstall?: boolean | undefined;
+  /** Link to the install procedure, shown to owner and admin while the Agent is not installed. */
+  installAction?: ReactNode;
   /** Controls of the live; left empty until they are built. */
   commands?: ReactNode;
   /** Shows a close button (right-hand panel on desktop). */
@@ -86,7 +94,7 @@ export function InputDetail({
   recording,
   previewSrc,
   message,
-  telemetry,
+  state,
   thresholds,
   product,
   firmware,
@@ -96,12 +104,18 @@ export function InputDetail({
   lon,
   updatedAt,
   now,
+  staleReason = "agent_unreachable",
+  canInstall,
+  installAction,
   commands,
   onClose,
   className,
 }: InputDetailProps) {
   const { t, localeTag } = useI18n();
-  const stale = isStale(updatedAt, now);
+  const stale = updatedAt === null || isStale(updatedAt, now);
+  const { liveInfo, links, agent } = state;
+  const activeLinks = activeLinkCount(links);
+  const video = videoFormatLabel(liveInfo);
   const number = (value: number, digits: number) =>
     new Intl.NumberFormat(localeTag, {
       minimumFractionDigits: digits,
@@ -140,17 +154,15 @@ export function InputDetail({
         <QualityLight quality={quality} stale={stale} />
       </div>
 
-      {stale ? (
-        <p className="flex items-start gap-2 rounded-button border border-line bg-bg p-3 text-sm text-text-muted">
-          <ServerOff aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-offline" />
-          <span className="min-w-0">
-            <span className="font-semibold">{t("agent.unreachable")}</span>
-            {" · "}
-            <span className="tabular-nums">
-              {t("live.lastData", { time: formatClock(updatedAt, localeTag) })}
-            </span>
-          </span>
-        </p>
+      {updatedAt === null || stale ? (
+        <StaleNote
+          reason={staleReason}
+          updatedAt={updatedAt}
+          canInstall={canInstall}
+          action={staleReason === "not_installed" ? installAction : undefined}
+          size="sm"
+          className="rounded-button border border-line bg-bg p-3"
+        />
       ) : (
         <FreshnessIndicator updatedAt={updatedAt} now={now} />
       )}
@@ -176,41 +188,38 @@ export function InputDetail({
           <Fact
             label={t("detail.bitrate")}
             value={
-              connected && telemetry.bitrateKbps !== null
-                ? formatBitrate(telemetry.bitrateKbps, localeTag)
+              connected && links.length > 0
+                ? formatBitrate(totalRxBitrate(links), localeTag)
                 : dash
             }
           />
           <Fact
             label={t("detail.latency")}
             value={
-              telemetry.latencyMs !== null
-                ? t("input.latency", { ms: number(telemetry.latencyMs, 0) })
+              liveInfo?.delay !== undefined
+                ? t("input.latency", { ms: number(liveInfo.delay, 0) })
                 : dash
             }
           />
           <Fact
             label={t("detail.residualLoss")}
             value={
-              connected && telemetry.residualLossPct !== null
-                ? `${number(telemetry.residualLossPct, 2)}%`
+              connected && agent.residual_loss_pct !== null
+                ? `${number(agent.residual_loss_pct, 2)}%`
                 : dash
             }
           />
           <Fact
             label={t("detail.links")}
             value={
-              telemetry.activeLinks === null
+              !connected || links.length === 0
                 ? dash
-                : telemetry.linksAtStart
-                  ? t("detail.links.ofStart", {
-                      active: telemetry.activeLinks,
-                      start: telemetry.linksAtStart,
-                    })
-                  : String(telemetry.activeLinks)
+                : agent.links_at_start
+                  ? t("detail.links.ofStart", { active: activeLinks, start: agent.links_at_start })
+                  : String(activeLinks)
             }
           />
-          <Fact label={t("detail.video")} value={telemetry.video ?? dash} />
+          <Fact label={t("detail.video")} value={video ?? dash} />
           <Fact
             label={t("detail.recording")}
             value={t(
@@ -224,11 +233,11 @@ export function InputDetail({
         </dl>
       </Section>
 
-      {telemetry.links.length > 0 ? (
+      {links.length > 0 ? (
         <Section title={t("detail.linkList")}>
           <ul className="grid gap-2">
-            {telemetry.links.map((link) => {
-              const grade = linkQuality(link, thresholds);
+            {links.map((link) => {
+              const grade = linkQuality(linkHealth(link), thresholds);
               const view = grade ? linkView[grade] : null;
               const Icon = view?.icon ?? CircleDashed;
               return (
@@ -248,9 +257,9 @@ export function InputDetail({
                   </span>
                   {grade ? (
                     <span className="col-span-2 flex flex-wrap gap-x-3 text-xs tabular-nums text-text-muted">
-                      <span>{formatBitrate(link.rx_kbps, localeTag)}</span>
-                      <span>{t("detail.rtt", { ms: number(link.rtt_ms, 0) })}</span>
-                      <span>{t("detail.loss", { value: number(link.loss_pct, 2) })}</span>
+                      <span>{formatBitrate(link.rx_bitrate, localeTag)}</span>
+                      <span>{t("detail.rtt", { ms: number(link.rtt, 0) })}</span>
+                      <span>{t("detail.loss", { value: number(link.rx_percent_lost, 0) })}</span>
                     </span>
                   ) : null}
                 </li>
@@ -265,10 +274,6 @@ export function InputDetail({
           <Fact label={t("detail.product")} value={product || dash} />
           <Fact label={t("detail.firmware")} value={firmware || dash} />
           <Fact label={t("detail.uid")} value={uid || dash} />
-          <Fact
-            label={t("detail.battery")}
-            value={telemetry.batteryPct !== null ? `${number(telemetry.batteryPct, 0)}%` : dash}
-          />
           <Fact label={t("detail.mission")} value={missionId || dash} />
           <Fact
             label={t("detail.position")}

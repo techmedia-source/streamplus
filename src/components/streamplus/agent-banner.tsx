@@ -6,11 +6,11 @@ import { cn } from "@/lib/utils";
 
 export interface UnreachableAgent {
   hubName: string;
-  /** Last report of the Agent in epoch milliseconds; null when it never reported. */
-  lastSeenAt: number | null;
+  /** Last report of the Agent in epoch milliseconds. */
+  lastSeenAt: number;
 }
 
-/** Alarm shown on top when an Agent has not reported for more than 15 seconds. */
+/** Alarm shown on top when an installed Agent has not reported for more than 15 seconds. */
 export function AgentBanner({
   agents,
   className,
@@ -34,12 +34,10 @@ export function AgentBanner({
         <ul className="mt-1 grid gap-0.5 text-sm tabular-nums">
           {agents.map((agent) => (
             <li key={agent.hubName} className="break-words">
-              {agent.lastSeenAt === null
-                ? t("agent.neverSeen", { hub: agent.hubName })
-                : t("agent.lastSeen", {
-                    hub: agent.hubName,
-                    time: formatClock(agent.lastSeenAt, localeTag),
-                  })}
+              {t("agent.lastSeen", {
+                hub: agent.hubName,
+                time: formatClock(agent.lastSeenAt, localeTag),
+              })}
             </li>
           ))}
         </ul>

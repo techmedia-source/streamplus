@@ -13,11 +13,10 @@ Schermata Dirette fatta: lista ordinata, multiviewer 2x2/3x3/4x4, filtri nell'in
 
 - [ ] Prova della schermata Dirette con l'account vero e il Simulatore aperto: da qui non si possono aprire sessioni sul Supabase dell'utente.
 - [ ] Comandi nel dettaglio dell'ingresso e sessioni di visione (watch_sessions) all'apertura del dettaglio: prompt 4.
-- [ ] Specifica dell'Agent: aggiornare updated_at di ogni ingresso a ogni ciclo, scrivere la miniatura e preview_updated_at, e definire la forma di inputs.state (bitrate, latenza, link) che il dettaglio legge.
+- [ ] Specifica dell'Agent (quando verrà scritto): a ogni ciclo riuscito scrive agents.last_poll_at, hub_status e hub_last_error; scrive la miniatura e preview_updated_at; scrive inputs.state secondo src/contracts/agent-contract.ts.
 
-In attesa del "procedi" dell'utente (API StreamHub 3.3.0 ricevuta, destinazione del link decisa):
+Fatto: freschezza degli ingressi da agents.last_poll_at (grigio oltre 10 s), agents.hub_status e hub_last_error, "StreamHub non risponde", contratto src/contracts/agent-contract.ts (liveInfo, links, streamStats dell'API 3.3.0 più la sezione dell'Agent), perdita residua sul gruppo ip per intervalli con media su 10 s, simulatore e dettaglio sul contratto, "Agent non ancora installato" con link per owner e admin e pagina segnaposto "Procedura guidata in arrivo".
 
-- [ ] Freschezza da agents.last_poll_at (scritto da Agent e simulatore a ogni ciclo riuscito): ingresso grigio oltre 10 s; inputs.updated_at non più aggiornato a ogni ciclo.
-- [ ] src/contracts/agent-contract.ts con i tipi di inputs.state (liveInfo, links, streamStats) dall'API 3.3.0; simulatore e dettaglio solo su questi tipi.
-- [ ] Agent mai collegato: "Agent non ancora installato"; per owner e admin link a Impostazioni → StreamHub → procedura guidata di quello StreamHub, con pagina segnaposto "Procedura guidata in arrivo" (la procedura vera è il prompt 7); per gli altri ruoli nessun link e testo "chiedi a un admin dell'organizzazione".
-- [ ] Da confermare con l'utente: testo "StreamHub non risponde" quando l'Agent è vivo ma il ciclo non riesce; gruppo di streamStats su cui calcolare la perdita residua (proposto: ip).
+- [ ] Procedura guidata di installazione dell'Agent in Impostazioni → StreamHub: prompt 7 (oggi c'è la pagina segnaposto).
+- [ ] Verificare con una risposta vera dello StreamHub che il gruppo ip di streamStats sia quello giusto per la perdita residua: serve l'Agent vero o un esempio di risposta dall'utente.
+- [ ] Rigenerare la API key di StreamHub (comparsa in chiaro in chat): la fa l'utente su StreamHub.

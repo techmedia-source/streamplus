@@ -16,6 +16,11 @@ export function canManageMembers(actor: OrgRole | undefined): boolean {
   return actor === "owner" || actor === "admin";
 }
 
+/** Owner and admin install the Agent of a StreamHub; everyone else asks them. */
+export function canInstallAgent(actor: OrgRole | undefined): boolean {
+  return actor === "owner" || actor === "admin";
+}
+
 /** Roles the actor may give: an owner any role, an admin up to admin, everyone else none. */
 export function assignableRoles(actor: OrgRole | undefined): OrgRole[] {
   if (actor === "owner") return [...ORG_ROLES];

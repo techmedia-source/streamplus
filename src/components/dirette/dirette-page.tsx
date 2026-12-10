@@ -6,7 +6,6 @@ import type { KeyboardEvent } from "react";
 import { useAccess } from "@/components/account/access-context";
 import { FormError } from "@/components/account/fields";
 import { DetailPanel } from "@/components/shell/detail-panel";
-import { AgentBanner } from "@/components/streamplus";
 import { useI18n, type MessageKey } from "@/i18n";
 import { errorKey } from "@/lib/errors";
 import { useNow } from "@/lib/freshness";
@@ -15,7 +14,6 @@ import {
   filterInputs,
   GRID_SIZES,
   inputStage,
-  isAgentUnreachable,
   isInputStage,
   moveInGrid,
   sortInputs,
@@ -27,6 +25,7 @@ import { useLiveBoard, useMyInputs } from "@/lib/live-data";
 import { DESKTOP_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 
+import { HubNotices, useHubLinks } from "./hub-notices";
 import { LiveInputDetail, LiveInputTile } from "./live-input";
 
 const route = getRouteApi("/_authenticated/dirette");
@@ -100,16 +99,7 @@ function Board({ orgId, userId }: { orgId: string; userId: string }) {
     return result;
   }, [scoped]);
 
-  const unreachable = useMemo(
-    () =>
-      (agents.data ?? [])
-        .map((agent) => ({
-          hubName: hubs.find((hub) => hub.id === agent.streamhub_id)?.name ?? t("live.hub.unknown"),
-          lastSeenAt: agent.last_seen_at ? new Date(agent.last_seen_at).getTime() : null,
-        }))
-        .filter((agent) => isAgentUnreachable(agent.lastSeenAt, now)),
-    [agents.data, hubs, now, t],
-  );
+  const links = useHubLinks(hubs, agents.data, now);
 
   const selected = desktop ? inputs.find((input) => input.id === search.sel) : undefined;
   const columns = desktop ? gridSize : twoColumns ? 2 : 1;
@@ -183,7 +173,7 @@ function Board({ orgId, userId }: { orgId: string; userId: string }) {
 
   return (
     <div className="grid grid-cols-1 gap-4">
-      <AgentBanner agents={unreachable} />
+      <HubNotices hubs={hubs} links={links} now={now} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">{t("nav.live")}</h1>
@@ -301,6 +291,7 @@ function Board({ orgId, userId }: { orgId: string; userId: string }) {
               <LiveInputTile
                 key={input.id}
                 input={input}
+                link={links.get(input.streamhub_id)}
                 now={now}
                 mine={mine.has(input.id)}
                 layout={desktop ? "tile" : "row"}
@@ -319,6 +310,7 @@ function Board({ orgId, userId }: { orgId: string; userId: string }) {
         <DetailPanel>
           <LiveInputDetail
             input={selected}
+            link={links.get(selected.streamhub_id)}
             hubName={
               hubs.find((hub) => hub.id === selected.streamhub_id)?.name ?? t("live.hub.unknown")
             }

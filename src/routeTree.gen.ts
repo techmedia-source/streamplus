@@ -24,6 +24,7 @@ import { Route as AuthenticatedAltroOrganizzazioneRouteImport } from './routes/_
 import { Route as AuthenticatedAltroSicurezzaRouteImport } from './routes/_authenticated/altro_.sicurezza'
 import { Route as AuthenticatedAltroSimulatoreRouteImport } from './routes/_authenticated/altro_.simulatore'
 import { Route as AuthenticatedDiretteInputIdRouteImport } from './routes/_authenticated/dirette_.$inputId'
+import { Route as AuthenticatedAltroStreamhubHubIdInstallazioneRouteImport } from './routes/_authenticated/altro_.streamhub.$hubId.installazione'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -103,6 +104,12 @@ const AuthenticatedDiretteInputIdRoute =
     path: '/dirette/$inputId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedAltroStreamhubHubIdInstallazioneRoute =
+  AuthenticatedAltroStreamhubHubIdInstallazioneRouteImport.update({
+    id: '/altro_/streamhub/$hubId/installazione',
+    path: '/altro/streamhub/$hubId/installazione',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -119,6 +126,7 @@ export interface FileRoutesByFullPath {
   '/altro/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
   '/altro/simulatore': typeof AuthenticatedAltroSimulatoreRoute
   '/dirette/$inputId': typeof AuthenticatedDiretteInputIdRoute
+  '/altro/streamhub/$hubId/installazione': typeof AuthenticatedAltroStreamhubHubIdInstallazioneRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -135,6 +143,7 @@ export interface FileRoutesByTo {
   '/altro/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
   '/altro/simulatore': typeof AuthenticatedAltroSimulatoreRoute
   '/dirette/$inputId': typeof AuthenticatedDiretteInputIdRoute
+  '/altro/streamhub/$hubId/installazione': typeof AuthenticatedAltroStreamhubHubIdInstallazioneRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -153,6 +162,7 @@ export interface FileRoutesById {
   '/_authenticated/altro_/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
   '/_authenticated/altro_/simulatore': typeof AuthenticatedAltroSimulatoreRoute
   '/_authenticated/dirette_/$inputId': typeof AuthenticatedDiretteInputIdRoute
+  '/_authenticated/altro_/streamhub/$hubId/installazione': typeof AuthenticatedAltroStreamhubHubIdInstallazioneRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -171,6 +181,7 @@ export interface FileRouteTypes {
     | '/altro/sicurezza'
     | '/altro/simulatore'
     | '/dirette/$inputId'
+    | '/altro/streamhub/$hubId/installazione'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -187,6 +198,7 @@ export interface FileRouteTypes {
     | '/altro/sicurezza'
     | '/altro/simulatore'
     | '/dirette/$inputId'
+    | '/altro/streamhub/$hubId/installazione'
   id:
     | '__root__'
     | '/'
@@ -204,6 +216,7 @@ export interface FileRouteTypes {
     | '/_authenticated/altro_/sicurezza'
     | '/_authenticated/altro_/simulatore'
     | '/_authenticated/dirette_/$inputId'
+    | '/_authenticated/altro_/streamhub/$hubId/installazione'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -322,6 +335,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDiretteInputIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/altro_/streamhub/$hubId/installazione': {
+      id: '/_authenticated/altro_/streamhub/$hubId/installazione'
+      path: '/altro/streamhub/$hubId/installazione'
+      fullPath: '/altro/streamhub/$hubId/installazione'
+      preLoaderRoute: typeof AuthenticatedAltroStreamhubHubIdInstallazioneRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
@@ -335,6 +355,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAltroSicurezzaRoute: typeof AuthenticatedAltroSicurezzaRoute
   AuthenticatedAltroSimulatoreRoute: typeof AuthenticatedAltroSimulatoreRoute
   AuthenticatedDiretteInputIdRoute: typeof AuthenticatedDiretteInputIdRoute
+  AuthenticatedAltroStreamhubHubIdInstallazioneRoute: typeof AuthenticatedAltroStreamhubHubIdInstallazioneRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -347,6 +368,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAltroSicurezzaRoute: AuthenticatedAltroSicurezzaRoute,
   AuthenticatedAltroSimulatoreRoute: AuthenticatedAltroSimulatoreRoute,
   AuthenticatedDiretteInputIdRoute: AuthenticatedDiretteInputIdRoute,
+  AuthenticatedAltroStreamhubHubIdInstallazioneRoute:
+    AuthenticatedAltroStreamhubHubIdInstallazioneRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

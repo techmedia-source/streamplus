@@ -16,7 +16,10 @@ export type Database = {
     Tables: {
       agents: {
         Row: {
+          hub_last_error: string | null
+          hub_status: Database["public"]["Enums"]["hub_status"] | null
           id: string
+          last_poll_at: string | null
           last_seen_at: string | null
           org_id: string
           status: string
@@ -26,7 +29,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          hub_last_error?: string | null
+          hub_status?: Database["public"]["Enums"]["hub_status"] | null
           id?: string
+          last_poll_at?: string | null
           last_seen_at?: string | null
           org_id: string
           status?: string
@@ -35,7 +41,10 @@ export type Database = {
           version?: string | null
         }
         Update: {
+          hub_last_error?: string | null
+          hub_status?: Database["public"]["Enums"]["hub_status"] | null
           id?: string
+          last_poll_at?: string | null
           last_seen_at?: string | null
           org_id?: string
           status?: string
@@ -730,6 +739,7 @@ export type Database = {
         | "failed"
         | "expired"
         | "rejected"
+      hub_status: "ok" | "unreachable" | "auth_error"
       input_quality: "good" | "warn" | "bad"
       org_role: "owner" | "admin" | "regia" | "operatore" | "viewer"
       output_kind: "sdi" | "ndi" | "ip"
@@ -868,6 +878,7 @@ export const Constants = {
         "expired",
         "rejected",
       ],
+      hub_status: ["ok", "unreachable", "auth_error"],
       input_quality: ["good", "warn", "bad"],
       org_role: ["owner", "admin", "regia", "operatore", "viewer"],
       output_kind: ["sdi", "ndi", "ip"],

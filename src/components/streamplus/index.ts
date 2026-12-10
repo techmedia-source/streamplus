@@ -19,3 +19,5 @@ export { InputStageBadge } from "./input-stage-badge";
 export { InputTile, type InputTileProps } from "./input-tile";
 export { QualityLight } from "./quality-light";
 export { RecordingMark } from "./recording-mark";
+export { AgentSetupNotice, type SetupHub } from "./agent-setup-notice";
+export { StaleNote, type StaleNoteProps } from "./stale-note";

@@ -1,3 +1,4 @@
+import { isStale } from "./freshness";
 import { CHANNEL, CONNECTION, RECORDER } from "./streamhub";
 
 /** An Agent that has not reported for this long is shown as unreachable. */
@@ -96,9 +97,62 @@ export function isInputStage(value: unknown): value is InputStage {
   return typeof value === "string" && (STAGE_ORDER as readonly string[]).includes(value);
 }
 
-/** Never seen, or silent for more than 15 seconds. */
+/** Installed (it reported at least once) and silent for more than 15 seconds. */
 export function isAgentUnreachable(lastSeenAt: number | null, now: number): boolean {
-  return lastSeenAt === null || now - lastSeenAt > AGENT_OFFLINE_AFTER_MS;
+  return lastSeenAt !== null && now - lastSeenAt > AGENT_OFFLINE_AFTER_MS;
+}
+
+/** How the data of one StreamHub reaches the app. */
+export type HubLinkState =
+  | "ok"
+  /** No Agent ever reported for this StreamHub. */
+  | "not_installed"
+  | "agent_unreachable"
+  /** The Agent is alive but its polls of StreamHub do not succeed. */
+  | "hub_unreachable"
+  /** The Agent is alive but StreamHub refuses its API key. */
+  | "hub_auth_error";
+export type StaleReason = Exclude<HubLinkState, "ok">;
+
+export interface AgentPulse {
+  streamhub_id: string;
+  last_seen_at: string | null;
+  last_poll_at: string | null;
+  hub_status: string | null;
+}
+
+export interface HubLink {
+  state: HubLinkState;
+  /** Time of the last successful poll: the freshness of every input of the StreamHub. */
+  dataAt: number | null;
+  lastSeenAt: number | null;
+}
+
+const epoch = (value: string | null) => (value ? new Date(value).getTime() : null);
+
+/** The Agent of a StreamHub: the one that reported last when there are several. */
+export function agentOfHub<T extends AgentPulse>(agents: readonly T[], hubId: string): T | undefined {
+  return agents
+    .filter((agent) => agent.streamhub_id === hubId)
+    .sort((a, b) => (epoch(b.last_seen_at) ?? 0) - (epoch(a.last_seen_at) ?? 0))[0];
+}
+
+/**
+ * Freshness of a StreamHub: its inputs are current while the last successful poll is at most
+ * 10 seconds old. Past that, the reason is the Agent when it has been silent as long, StreamHub
+ * otherwise.
+ */
+export function hubLink(agent: AgentPulse | undefined, now: number): HubLink {
+  const lastSeenAt = epoch(agent?.last_seen_at ?? null);
+  const dataAt = epoch(agent?.last_poll_at ?? null);
+  if (!agent || lastSeenAt === null) return { state: "not_installed", dataAt, lastSeenAt: null };
+  if (dataAt !== null && !isStale(dataAt, now)) return { state: "ok", dataAt, lastSeenAt };
+  if (isStale(lastSeenAt, now)) return { state: "agent_unreachable", dataAt, lastSeenAt };
+  return {
+    state: agent.hub_status === "auth_error" ? "hub_auth_error" : "hub_unreachable",
+    dataAt,
+    lastSeenAt,
+  };
 }
 
 /** A preview is shown only while its file was written in the last 15 seconds. */
@@ -134,54 +188,4 @@ export function moveInGrid(index: number, key: string, columns: number, count: n
     default:
       return current;
   }
-}
-
-export interface LinkTelemetry {
-  name: string;
-  rx_kbps: number;
-  rtt_ms: number;
-  loss_pct: number;
-}
-
-/** What the detail shows of `inputs.state`; every field is optional because the Agent owns it. */
-export interface InputTelemetry {
-  video: string | null;
-  bitrateKbps: number | null;
-  latencyMs: number | null;
-  batteryPct: number | null;
-  activeLinks: number | null;
-  linksAtStart: number | null;
-  residualLossPct: number | null;
-  links: LinkTelemetry[];
-}
-
-const num = (value: unknown): number | null =>
-  typeof value === "number" && Number.isFinite(value) ? value : null;
-
-export function readTelemetry(state: unknown): InputTelemetry {
-  const source = state && typeof state === "object" ? (state as Record<string, unknown>) : {};
-  const rawLinks = Array.isArray(source["links"]) ? (source["links"] as unknown[]) : [];
-  const links = rawLinks.flatMap((raw): LinkTelemetry[] => {
-    if (!raw || typeof raw !== "object") return [];
-    const link = raw as Record<string, unknown>;
-    if (typeof link["name"] !== "string") return [];
-    return [
-      {
-        name: link["name"],
-        rx_kbps: num(link["rx_kbps"]) ?? 0,
-        rtt_ms: num(link["rtt_ms"]) ?? 0,
-        loss_pct: num(link["loss_pct"]) ?? 0,
-      },
-    ];
-  });
-  return {
-    video: typeof source["video"] === "string" ? source["video"] : null,
-    bitrateKbps: num(source["bitrate_kbps"]),
-    latencyMs: num(source["latency_ms"]),
-    batteryPct: num(source["battery_pct"]),
-    activeLinks: num(source["active_links"]),
-    linksAtStart: num(source["links_at_start"]),
-    residualLossPct: num(source["residual_loss_pct"]),
-    links,
-  };
 }

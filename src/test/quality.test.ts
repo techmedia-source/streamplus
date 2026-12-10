@@ -4,7 +4,6 @@ import {
   DEFAULT_QUALITY_THRESHOLDS,
   inputQuality,
   linkQuality,
-  residualLossPct,
   thresholdsFrom,
 } from "@/lib/quality";
 import { isWatching, WATCH_SESSION_RENEW_MS, WATCH_SESSION_TTL_MS } from "@/lib/watch-sessions";
@@ -53,13 +52,6 @@ describe("Input quality", () => {
     expect(inputQuality(health(1.5, 2, 2), tuned)).toBe("warn");
     expect(tuned.link_rtt_bad_ms).toBe(400);
     expect(thresholdsFrom(null)).toEqual(DEFAULT_QUALITY_THRESHOLDS);
-  });
-
-  it("computes residual loss from lost and received packets", () => {
-    expect(residualLossPct(0, 1000)).toBe(0);
-    expect(residualLossPct(1, 999)).toBeCloseTo(0.1);
-    expect(residualLossPct(5, 0)).toBe(100);
-    expect(residualLossPct(0, 0)).toBe(0);
   });
 });
 

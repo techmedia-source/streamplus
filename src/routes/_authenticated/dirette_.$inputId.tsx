@@ -3,13 +3,12 @@ import { ArrowLeft } from "lucide-react";
 
 import { useAccess } from "@/components/account/access-context";
 import { FormError } from "@/components/account/fields";
+import { HubNotices, useHubLinks } from "@/components/dirette/hub-notices";
 import { LiveInputDetail } from "@/components/dirette/live-input";
-import { AgentBanner } from "@/components/streamplus";
 import { useI18n } from "@/i18n";
 import { errorKey } from "@/lib/errors";
 import { useNow } from "@/lib/freshness";
-import { isAgentUnreachable } from "@/lib/inputs";
-import { useLiveBoard } from "@/lib/live-data";
+import { useLiveBoard, type HubRow } from "@/lib/live-data";
 
 export const Route = createFileRoute("/_authenticated/dirette_/$inputId")({
   head: () => ({
@@ -25,6 +24,8 @@ export const Route = createFileRoute("/_authenticated/dirette_/$inputId")({
   }),
   component: InputDetailPage,
 });
+
+const EMPTY_HUBS: HubRow[] = [];
 
 function InputDetailPage() {
   const { t } = useI18n();
@@ -48,6 +49,7 @@ function Detail({ orgId }: { orgId: string }) {
   const { inputId } = Route.useParams();
   const now = useNow();
   const { board, agents } = useLiveBoard(orgId);
+  const links = useHubLinks(board.data?.hubs ?? EMPTY_HUBS, agents.data, now);
 
   if (board.isPending) return <p className="text-sm text-text-muted">{t("common.loading")}</p>;
   if (board.isError) return <FormError>{t(errorKey(board.error))}</FormError>;
@@ -55,20 +57,17 @@ function Detail({ orgId }: { orgId: string }) {
   const input = board.data.inputs.find((item) => item.id === inputId);
   if (!input) return <FormError>{t("detail.notFound")}</FormError>;
 
-  const hubName =
-    board.data.hubs.find((hub) => hub.id === input.streamhub_id)?.name ?? t("live.hub.unknown");
-  const unreachable = (agents.data ?? [])
-    .filter((agent) => agent.streamhub_id === input.streamhub_id)
-    .map((agent) => ({
-      hubName,
-      lastSeenAt: agent.last_seen_at ? new Date(agent.last_seen_at).getTime() : null,
-    }))
-    .filter((agent) => isAgentUnreachable(agent.lastSeenAt, now));
+  const hub = board.data.hubs.find((item) => item.id === input.streamhub_id);
 
   return (
     <>
-      <AgentBanner agents={unreachable} />
-      <LiveInputDetail input={input} hubName={hubName} now={now} />
+      <HubNotices hubs={hub ? [hub] : EMPTY_HUBS} links={links} now={now} />
+      <LiveInputDetail
+        input={input}
+        link={links.get(input.streamhub_id)}
+        hubName={hub?.name ?? t("live.hub.unknown")}
+        now={now}
+      />
     </>
   );
 }

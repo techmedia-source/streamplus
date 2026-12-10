@@ -1,9 +1,8 @@
-import { ServerOff, UserCheck } from "lucide-react";
+import { UserCheck } from "lucide-react";
 
 import { useI18n } from "@/i18n";
-import { formatClock } from "@/lib/format";
 import { isStale } from "@/lib/freshness";
-import type { InputStage, RecordingState } from "@/lib/inputs";
+import type { InputStage, RecordingState, StaleReason } from "@/lib/inputs";
 import type { Quality } from "@/lib/quality";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +11,7 @@ import { InputPreview } from "./input-preview";
 import { InputStageBadge } from "./input-stage-badge";
 import { QualityLight } from "./quality-light";
 import { RecordingMark } from "./recording-mark";
+import { StaleNote } from "./stale-note";
 
 export interface InputTileProps {
   name: string;
@@ -25,8 +25,13 @@ export interface InputTileProps {
   previewSrc: string | null;
   /** The input is assigned to the signed-in person. */
   mine?: boolean | undefined;
-  updatedAt: number;
+  /** Time of the last successful poll of the input's StreamHub; null when there never was one. */
+  updatedAt: number | null;
   now: number;
+  /** Why the data is old, said on the grey card. */
+  staleReason?: StaleReason | undefined;
+  /** The signed-in person may install the Agent (owner, admin). */
+  canInstall?: boolean | undefined;
   /** "row": preview beside the text (phone list). "tile": preview on top (multiviewer). */
   layout?: "row" | "tile";
   selected?: boolean | undefined;
@@ -39,8 +44,8 @@ export interface InputTileProps {
 }
 
 /**
- * One input on the Dirette screen. Data older than 10 s turns the whole card grey and says the
- * Agent cannot be reached, with the time of the last data.
+ * One input on the Dirette screen. When the last successful poll of its StreamHub is older than
+ * 10 s the whole card turns grey and says why, with the time of the last data.
  */
 export function InputTile({
   name,
@@ -53,6 +58,8 @@ export function InputTile({
   mine = false,
   updatedAt,
   now,
+  staleReason = "agent_unreachable",
+  canInstall,
   layout = "tile",
   selected = false,
   onSelect,
@@ -61,8 +68,8 @@ export function InputTile({
   index,
   className,
 }: InputTileProps) {
-  const { t, localeTag } = useI18n();
-  const stale = isStale(updatedAt, now);
+  const { t } = useI18n();
+  const stale = updatedAt === null || isStale(updatedAt, now);
   const row = layout === "row";
 
   const body = (
@@ -107,20 +114,8 @@ export function InputTile({
         )}
       >
         <QualityLight quality={quality} stale={stale} />
-        {stale ? (
-          <span
-            data-stale="true"
-            className="inline-flex min-w-0 items-start gap-1.5 text-xs text-text-muted"
-          >
-            <ServerOff aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-offline" />
-            <span className="min-w-0 break-words">
-              <span className="font-semibold">{t("agent.unreachable")}</span>
-              {" · "}
-              <span className="tabular-nums">
-                {t("live.lastData", { time: formatClock(updatedAt, localeTag) })}
-              </span>
-            </span>
-          </span>
+        {updatedAt === null || stale ? (
+          <StaleNote reason={staleReason} updatedAt={updatedAt} canInstall={canInstall} />
         ) : (
           <FreshnessIndicator updatedAt={updatedAt} now={now} />
         )}

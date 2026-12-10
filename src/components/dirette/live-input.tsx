@@ -1,14 +1,21 @@
 import { InputDetail, InputTile } from "@/components/streamplus";
+import { parseInputState } from "@/contracts/agent-contract";
 import {
   inputName,
   inputSlot,
   inputStage,
   isLeaving,
   isPreviewFresh,
-  readTelemetry,
   recordingState,
+  type HubLink,
 } from "@/lib/inputs";
 import { useInputPreview, useQualityThresholds, type InputRow } from "@/lib/live-data";
+
+import { InstallLink, useCanInstallAgent } from "./hub-notices";
+
+/** What an input shows when its StreamHub has no known link (it should not happen). */
+const NO_LINK: HubLink = { state: "not_installed", dataAt: null, lastSeenAt: null };
+const staleReason = (link: HubLink) => (link.state === "ok" ? undefined : link.state);
 
 const time = (value: string | null) => (value ? new Date(value).getTime() : null);
 
@@ -20,6 +27,7 @@ function usePreview(input: InputRow, now: number) {
 /** One input of the board, wired to its preview image. */
 export function LiveInputTile({
   input,
+  link = NO_LINK,
   now,
   mine,
   layout,
@@ -30,6 +38,8 @@ export function LiveInputTile({
   index,
 }: {
   input: InputRow;
+  /** Link of the input's StreamHub: its last successful poll is the freshness of the input. */
+  link: HubLink | undefined;
   now: number;
   mine: boolean;
   layout: "row" | "tile";
@@ -40,6 +50,7 @@ export function LiveInputTile({
   index: number;
 }) {
   const previewSrc = usePreview(input, now);
+  const canInstall = useCanInstallAgent();
   return (
     <InputTile
       name={inputName(input)}
@@ -50,8 +61,10 @@ export function LiveInputTile({
       recording={recordingState(input.recorder_status)}
       previewSrc={previewSrc}
       mine={mine}
-      updatedAt={new Date(input.updated_at).getTime()}
+      updatedAt={link.dataAt}
       now={now}
+      staleReason={staleReason(link)}
+      canInstall={canInstall}
       layout={layout}
       selected={selected}
       onSelect={onSelect}
@@ -65,17 +78,20 @@ export function LiveInputTile({
 /** Detail of one input: used as is by the desktop panel and by the phone screen. */
 export function LiveInputDetail({
   input,
+  link = NO_LINK,
   hubName,
   now,
   onClose,
 }: {
   input: InputRow;
+  link: HubLink | undefined;
   hubName: string;
   now: number;
   onClose?: (() => void) | undefined;
 }) {
   const previewSrc = usePreview(input, now);
   const thresholds = useQualityThresholds(input.org_id);
+  const canInstall = useCanInstallAgent();
   return (
     <InputDetail
       name={inputName(input)}
@@ -87,7 +103,7 @@ export function LiveInputDetail({
       recording={recordingState(input.recorder_status)}
       previewSrc={previewSrc}
       message={input.message}
-      telemetry={readTelemetry(input.state)}
+      state={parseInputState(input.state)}
       thresholds={thresholds}
       product={input.product}
       firmware={input.firmware}
@@ -95,8 +111,11 @@ export function LiveInputDetail({
       missionId={input.mission_id}
       lat={input.lat}
       lon={input.lon}
-      updatedAt={new Date(input.updated_at).getTime()}
+      updatedAt={link.dataAt}
       now={now}
+      staleReason={staleReason(link)}
+      canInstall={canInstall}
+      installAction={canInstall ? <InstallLink hubId={input.streamhub_id} /> : undefined}
       onClose={onClose}
     />
   );
