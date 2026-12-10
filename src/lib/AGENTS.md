@@ -1,0 +1,5 @@
+## src/lib rules (StreamPlus)
+
+- The simulator (`src/lib/simulator*.ts`) reads with the service role after `assertSimulatorAllowed` (`can_manage_org` as the caller; the host check is only a second gate) and writes only through the `sim_*` database functions (service role only), which refuse any hub whose `is_simulated` is not true. Why: the database, not the app, keeps the simulator away from real state.
+- Input quality: `inputQuality` (`src/lib/quality.ts`) from residual loss (`residualLossPct` of the contract: `ip` counters, interval deltas, windowed mean, restarts discarded) and links lost since `state.agent.links_at_start`; thresholds in `org_quality_settings`. Why: per-link loss/RTT only colour the single link.
+- Input freshness is its StreamHub's `agents.last_poll_at` via `hubLink` (`src/lib/inputs.ts`), never `inputs.updated_at`; the grey reason comes from `last_seen_at` / `hub_status`, and a never-seen Agent is "not installed" (link to the install route only when `canInstallAgent`). Why: owner's rule; `updated_at` is the last real change.
