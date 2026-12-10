@@ -9,7 +9,7 @@ import {
 } from "@/components/streamplus";
 import { COMMAND, type LiveInfo } from "@/contracts/agent-contract";
 import { useI18n } from "@/i18n";
-import { commandLabelKey, commandValue } from "@/lib/command-text";
+import { commandErrorKey, commandLabelKey, commandValue } from "@/lib/command-text";
 import {
   canSendCommand,
   commandPhase,
@@ -63,6 +63,10 @@ export function InputCommands({
   const ms = (value: number) => t("unit.ms", { value: number(value) });
   const kbps = (value: number) => t("unit.kbps", { value: number(value) });
 
+  const errorText = (error: string | null | undefined) => {
+    const key = commandErrorKey(error);
+    return key ? t(key) : error;
+  };
   const labelOf = (command: CommandRow) => {
     const value = commandValue(command.params);
     if (command.type === COMMAND.liveSetLatency) {
@@ -184,7 +188,7 @@ export function InputCommands({
                 key={command.id}
                 label={labelOf(command)}
                 phase={commandPhase(command, now)}
-                error={command.error}
+                error={errorText(command.error)}
                 sentAt={new Date(command.created_at).getTime()}
               />
             ))}

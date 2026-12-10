@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 
 import { AccessProvider } from "@/components/account/access-context";
 import { ActionButton, FormError } from "@/components/account/fields";
@@ -9,10 +9,17 @@ import {
   VerifyCodeScreen,
 } from "@/components/account/gate-screens";
 import { OrgSwitcher } from "@/components/account/org-switcher";
+import {
+  SuspendedMemberScreen,
+  SuspendedOwnerPanel,
+} from "@/components/account/suspended-screens";
 import { AppShell } from "@/components/shell/app-shell";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/i18n";
 import { accessQueryOptions } from "@/lib/access";
+import { alertBadge } from "@/lib/alerts";
+import { openAlertCount, useAlerts, useAlertsRealtime } from "@/lib/alerts-data";
+import { isOpenWhileSuspended, suspensionView } from "@/lib/org-deletion";
 
 // The one gate of the app. It runs in the browser, where the session lives: nobody reaches a
 // section without signing in, belonging to an organization and, for owner and admin, entering
@@ -31,6 +38,15 @@ function AuthenticatedLayout() {
   const { t } = useI18n();
   const { userId, userEmail } = Route.useRouteContext();
   const access = useQuery(accessQueryOptions(userId));
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+
+  // Open alerts of the organization in use, for the number on the Alarms tab. Nothing is read
+  // before the gate is passed or while the organization is suspended for this person.
+  const member = access.data?.gate === "ready" ? access.data.current : null;
+  const alertsOrg =
+    member && suspensionView(member.role, member.deleteAfter) === "active" ? member.orgId : undefined;
+  const alerts = useAlerts(alertsOrg);
+  useAlertsRealtime(alertsOrg);
 
   if (access.isPending) {
     return (
@@ -60,14 +76,31 @@ function AuthenticatedLayout() {
     return <EnrollAuthenticatorScreen email={userEmail} onDone={refresh} />;
   }
 
+  // A suspended organization: owners get the notice, the log export and the way back; every
+  // other member only "contact the owner". The database refuses the rest anyway.
+  const current = access.data.current;
+  const suspension = suspensionView(current?.role, current?.deleteAfter);
+  if (suspension === "member") {
+    return (
+      <AccessProvider state={access.data} email={userEmail}>
+        <SuspendedMemberScreen />
+      </AccessProvider>
+    );
+  }
+
   return (
     <AccessProvider state={access.data} email={userEmail}>
       <AppShell
         headerEnd={<OrgSwitcher />}
-        role={access.data.current?.role}
-        orgId={access.data.current?.orgId}
+        role={current?.role}
+        orgId={suspension === "owner" ? undefined : current?.orgId}
+        alarmBadge={alertBadge(openAlertCount(alerts.data))}
       >
-        <Outlet />
+        {suspension === "owner" && !isOpenWhileSuspended(pathname) ? (
+          <SuspendedOwnerPanel />
+        ) : (
+          <Outlet />
+        )}
       </AppShell>
     </AccessProvider>
   );

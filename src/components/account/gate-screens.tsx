@@ -11,7 +11,7 @@ import { AuthFrame } from "./auth-frame";
 import { AuthenticatorChallenge, AuthenticatorEnroll } from "./authenticator-forms";
 import { ActionButton, FormError, TextField } from "./fields";
 
-function SignOutLink({ email }: { email: string }) {
+export function SignOutLink({ email }: { email: string }) {
   const { t } = useI18n();
   const signOut = useSignOut();
   return (

@@ -12,9 +12,11 @@ interface RegistroSearch {
   tipo?: string;
   /** Outcome: queued, running, done, failed, expired or rejected. */
   esito?: string;
+  /** Part of an input or output name, as it was when the command was sent. */
+  cerca?: string;
 }
 
-const KEYS = ["da", "a", "utente", "ingresso", "tipo", "esito"] as const;
+const KEYS = ["da", "a", "utente", "ingresso", "tipo", "esito", "cerca"] as const;
 
 export const Route = createFileRoute("/_authenticated/altro_/registro")({
   validateSearch: (search: Record<string, unknown>): RegistroSearch => {

@@ -34,3 +34,4 @@ export {
   type MatrixRow,
   type RoutingMatrixProps,
 } from "./routing-matrix";
+export { AlertCard, type AlertCardProps } from "./alert-card";

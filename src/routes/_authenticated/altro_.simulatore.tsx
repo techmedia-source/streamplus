@@ -39,21 +39,27 @@ import {
   CHANNEL,
   CONNECTION,
   RECORDER,
+  SIM_ALERTS,
   SIM_COMMAND_DELAY_MS,
   SIM_FRAME_MS,
   SIM_PREVIEW_MS,
   SIM_TICK_MS,
+  simCommandPlan,
   simulateTick,
   wantsPreview,
   type InputFaults,
+  type SimAlertFault,
   type SimMemory,
   type SimRow,
 } from "@/lib/simulator";
 import {
   completeSimulatorCommand,
+  lateSimulatorCommand,
+  raiseSimulatorAlert,
   removeSimulator,
   sendSimulatorFrames,
   startSimulator,
+  startSimulatorCommand,
   storeSimulatorPreviews,
   tickSimulator,
 } from "@/lib/simulator.functions";
@@ -222,8 +228,9 @@ function Simulator({ orgId }: { orgId: string }) {
 type HubFault = "unreachable" | "auth_error";
 type InputFaultKind = "degradedLink" | "highLoss" | "liveDrop" | "disconnected";
 
-const hubFaults: { kind: "mute" | HubFault; label: MessageKey }[] = [
+const hubFaults: { kind: "mute" | "noResponse" | HubFault; label: MessageKey }[] = [
   { kind: "mute", label: "sim.fault.mute" },
+  { kind: "noResponse", label: "sim.fault.noResponse" },
   { kind: "unreachable", label: "sim.fault.unreachable" },
   { kind: "auth_error", label: "sim.fault.auth" },
 ];
@@ -283,6 +290,9 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
   const queryClient = useQueryClient();
   const tick = useServerFn(tickSimulator);
   const complete = useServerFn(completeSimulatorCommand);
+  const startCommand = useServerFn(startSimulatorCommand);
+  const lateCommand = useServerFn(lateSimulatorCommand);
+  const raiseAlert = useServerFn(raiseSimulatorAlert);
   const thresholds = useQualityThresholds(orgId);
   const [lastTick, setLastTick] = useState<number | null>(null);
   const [tickError, setTickError] = useState(false);
@@ -290,6 +300,10 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
   // Faults live in this page only: closing it restores everything.
   const [mute, setMute] = useState(false);
   const [hubFault, setHubFault] = useState<HubFault | null>(null);
+  // The fake Agent takes commands in charge and never reports their outcome.
+  const [noResponse, setNoResponse] = useState(false);
+  // Commands left without a result, reported late when the fault is restored.
+  const stalled = useRef(new Set<string>());
   const [inputFaults, setInputFaults] = useState<Record<string, InputFaults>>({});
   const [faultInput, setFaultInput] = useState<string>("");
 
@@ -297,8 +311,8 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
   // 10-second window. It is never stored in the database.
   const memory = useRef<SimMemory>(new Map());
   const reconnect = useRef(new Set<string>());
-  const latest = useRef({ mute, hubFault, inputFaults, thresholds });
-  latest.current = { mute, hubFault, inputFaults, thresholds };
+  const latest = useRef({ mute, hubFault, noResponse, inputFaults, thresholds });
+  latest.current = { mute, hubFault, noResponse, inputFaults, thresholds };
   // Refreshes and command outcomes never overlap: each waits for the one before.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const enqueue = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
@@ -406,11 +420,21 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
           refresh();
           const commandId = (payload.new as { id?: string }).id;
           if (!commandId) return;
+          // The Agent takes the command in charge at once: it reads "in esecuzione".
+          void enqueue(async () => {
+            if (simCommandPlan(latest.current) === "ignore") return;
+            await startCommand({ data: { orgId, commandId } });
+          }).catch(() => undefined);
           const timer = window.setTimeout(() => {
             timers.delete(timer);
             void enqueue(async () => {
               const faults = latest.current;
-              if (faults.mute) return;
+              const plan = simCommandPlan(faults);
+              if (plan === "ignore") return;
+              if (plan === "stall") {
+                stalled.current.add(commandId);
+                return;
+              }
               await complete({
                 data: { orgId, commandId, ...(faults.hubFault ? { fault: faults.hubFault } : {}) },
               });
@@ -435,7 +459,56 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
       timers.forEach((timer) => window.clearTimeout(timer));
       void supabase.removeChannel(channel);
     };
-  }, [complete, orgId, hubId, queryClient, enqueue]);
+  }, [complete, startCommand, orgId, hubId, queryClient, enqueue]);
+
+  // Restoring "no response": the fake Agent reports, late, every command it had left hanging.
+  const restoreResponses = () => {
+    const pending = [...stalled.current];
+    stalled.current.clear();
+    for (const commandId of pending) {
+      void enqueue(async () => {
+        await lateCommand({ data: { orgId, commandId } });
+        await queryClient.invalidateQueries({ queryKey: commandsKey(hubId) });
+      }).catch(() => undefined);
+    }
+  };
+
+  // Alert events: the fake Agent reports them once the fault has lasted long enough, and
+  // reports their end when the fault is restored.
+  const alertTimers = useRef(new Map<string, number>());
+  useEffect(() => {
+    const timers = alertTimers.current;
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, []);
+  const reportFault = (kind: SimAlertFault, active: boolean, inputId: string | null) => {
+    const plan = SIM_ALERTS[kind];
+    const key = `${kind}:${inputId ?? "hub"}`;
+    const waiting = alertTimers.current.get(key);
+    if (waiting !== undefined) window.clearTimeout(waiting);
+    alertTimers.current.delete(key);
+    const send = (resolved: boolean) =>
+      void raiseAlert({
+        data: {
+          orgId,
+          event: plan.event,
+          inputId: plan.scope === "input" ? inputId : null,
+          resolved,
+          ...(plan.value === undefined ? {} : { value: plan.value }),
+          ...(plan.durationS === undefined ? {} : { durationS: plan.durationS }),
+        },
+      }).catch(() => undefined);
+    if (!active) {
+      if (plan.clears) send(true);
+      return;
+    }
+    alertTimers.current.set(
+      key,
+      window.setTimeout(() => {
+        alertTimers.current.delete(key);
+        send(false);
+      }, plan.delayMs),
+    );
+  };
 
   const inputs = state.data?.inputs ?? [];
   const latestInputs = useRef(inputs);
@@ -522,6 +595,7 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
     const active = inputFaults[selectedFaultInput]?.[kind] === true;
     // Restoring a disconnected unit brings it back at the next refresh.
     if (kind === "disconnected" && active) reconnect.current.add(selectedFaultInput);
+    if (kind !== "degradedLink") reportFault(kind, !active, selectedFaultInput);
     setInputFaults((current) => ({
       ...current,
       [selectedFaultInput]: { ...current[selectedFaultInput], [kind]: !active },
@@ -568,15 +642,21 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
           <h3 className="text-sm font-semibold">{t("sim.faults.hub")}</h3>
           <ul className="grid grid-cols-1 gap-2">
             {hubFaults.map(({ kind, label }) => {
-              const active = kind === "mute" ? mute : hubFault === kind;
+              const active =
+                kind === "mute" ? mute : kind === "noResponse" ? noResponse : hubFault === kind;
               return (
                 <FaultSwitch
                   key={kind}
                   label={t(label)}
                   active={active}
                   onToggle={() => {
-                    if (kind === "mute") setMute(!active);
-                    else setHubFault(active ? null : kind);
+                    if (kind === "mute") {
+                      setMute(!active);
+                      reportFault("mute", !active, null);
+                    } else if (kind === "noResponse") {
+                      setNoResponse(!active);
+                      if (active) restoreResponses();
+                    } else setHubFault(active ? null : kind);
                   }}
                 />
               );

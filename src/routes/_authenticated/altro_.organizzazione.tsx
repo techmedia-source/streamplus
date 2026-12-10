@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 
 import { useAccess } from "@/components/account/access-context";
+import { DeleteOrganizationPanel } from "@/components/account/delete-organization-panel";
 import { InvitationsPanel } from "@/components/account/invitations-panel";
 import { MembersPanel } from "@/components/account/members-panel";
 import { useI18n } from "@/i18n";
@@ -47,6 +48,7 @@ function Organization() {
       {canManageMembers(current?.role) ? (
         <InvitationsPanel key={`invites-${current?.orgId}`} />
       ) : null}
+      <DeleteOrganizationPanel key={`delete-${current?.orgId}`} />
     </div>
   );
 }

@@ -10,6 +10,8 @@ export interface AccessMembership {
   orgId: string;
   orgName: string;
   role: OrgRole;
+  /** Set while the organization is suspended: the moment it will be deleted. */
+  deleteAfter: string | null;
 }
 
 export interface AccessProfile {
@@ -46,7 +48,7 @@ async function loadAccess(userId: string): Promise<AccessState> {
       .maybeSingle(),
     supabase
       .from("memberships")
-      .select("org_id, role, organizations(name)")
+      .select("org_id, role, organizations(name, delete_after)")
       .eq("user_id", userId)
       .order("created_at"),
     supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
@@ -61,6 +63,7 @@ async function loadAccess(userId: string): Promise<AccessState> {
     orgId: row.org_id,
     orgName: row.organizations.name,
     role: row.role,
+    deleteAfter: row.organizations.delete_after,
   }));
   const row = profileRes.data;
   const profile: AccessProfile | null = row

@@ -1,23 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Bell } from "lucide-react";
 
-import { SectionPlaceholder } from "@/components/shell/section-placeholder";
+import { AllarmiPage } from "@/components/allarmi/allarmi-page";
 
 export const Route = createFileRoute("/_authenticated/allarmi")({
   head: () => ({
     meta: [
       { title: "Allarmi · StreamPlus" },
-      { name: "description", content: "Allarmi: sezione di StreamPlus in preparazione." },
+      { name: "description", content: "Allarmi aperti e storico delle dirette dell'organizzazione." },
       { property: "og:title", content: "Allarmi · StreamPlus" },
-      { property: "og:description", content: "Allarmi: sezione di StreamPlus in preparazione." },
+      {
+        property: "og:description",
+        content: "Allarmi aperti e storico delle dirette dell'organizzazione.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),
-  component: Section,
+  component: AllarmiPage,
 });
-
-function Section() {
-  return <SectionPlaceholder title="nav.alarms" icon={Bell} />;
-}

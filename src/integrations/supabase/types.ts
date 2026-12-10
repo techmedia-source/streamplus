@@ -69,6 +69,150 @@ export type Database = {
           },
         ]
       }
+      alert_rules: {
+        Row: {
+          active_from: string | null
+          active_to: string | null
+          created_at: string
+          duration_s: number
+          enabled: boolean
+          event: string
+          id: string
+          notify_roles: Database["public"]["Enums"]["org_role"][]
+          org_id: string
+          threshold: number | null
+          timezone: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active_from?: string | null
+          active_to?: string | null
+          created_at?: string
+          duration_s?: number
+          enabled?: boolean
+          event: string
+          id?: string
+          notify_roles?: Database["public"]["Enums"]["org_role"][]
+          org_id: string
+          threshold?: number | null
+          timezone?: string
+          updated_at?: string
+        }
+        Update: {
+          active_from?: string | null
+          active_to?: string | null
+          created_at?: string
+          duration_s?: number
+          enabled?: boolean
+          event?: string
+          id?: string
+          notify_roles?: Database["public"]["Enums"]["org_role"][]
+          org_id?: string
+          threshold?: number | null
+          timezone?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alert_rules_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      alerts: {
+        Row: {
+          acknowledged_at: string | null
+          acknowledged_by: string | null
+          acknowledged_by_name: string | null
+          event: string
+          id: string
+          input_id: string | null
+          input_label: string | null
+          notified_at: string | null
+          notify_roles: Database["public"]["Enums"]["org_role"][]
+          opened_at: string
+          org_id: string
+          payload: NonNullable<Json>
+          resolved_at: string | null
+          rule_id: string | null
+          streamhub_id: string | null
+          streamhub_label: string | null
+          subject_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          acknowledged_by_name?: string | null
+          event: string
+          id?: string
+          input_id?: string | null
+          input_label?: string | null
+          notified_at?: string | null
+          notify_roles: Database["public"]["Enums"]["org_role"][]
+          opened_at?: string
+          org_id: string
+          payload?: NonNullable<Json>
+          resolved_at?: string | null
+          rule_id?: string | null
+          streamhub_id?: string | null
+          streamhub_label?: string | null
+          subject_key: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          acknowledged_by_name?: string | null
+          event?: string
+          id?: string
+          input_id?: string | null
+          input_label?: string | null
+          notified_at?: string | null
+          notify_roles?: Database["public"]["Enums"]["org_role"][]
+          opened_at?: string
+          org_id?: string
+          payload?: NonNullable<Json>
+          resolved_at?: string | null
+          rule_id?: string | null
+          streamhub_id?: string | null
+          streamhub_label?: string | null
+          subject_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alerts_input_id_fkey"
+            columns: ["input_id"]
+            isOneToOne: false
+            referencedRelation: "inputs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alerts_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alerts_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "alert_rules"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alerts_streamhub_id_fkey"
+            columns: ["streamhub_id"]
+            isOneToOne: false
+            referencedRelation: "streamhubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       commands: {
         Row: {
           created_at: string
@@ -78,6 +222,8 @@ export type Database = {
           id: string
           input_id: string | null
           input_label: string | null
+          late_at: string | null
+          late_result: Json | null
           org_id: string
           output_label: string | null
           params: NonNullable<Json>
@@ -99,6 +245,8 @@ export type Database = {
           id?: string
           input_id?: string | null
           input_label?: string | null
+          late_at?: string | null
+          late_result?: Json | null
           org_id: string
           output_label?: string | null
           params?: NonNullable<Json>
@@ -119,6 +267,8 @@ export type Database = {
           id?: string
           input_id?: string | null
           input_label?: string | null
+          late_at?: string | null
+          late_result?: Json | null
           org_id?: string
           output_label?: string | null
           params?: NonNullable<Json>
@@ -460,6 +610,9 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          delete_after: string | null
+          deletion_requested_at: string | null
+          deletion_requested_by: string | null
           id: string
           name: string
           updated_at: string
@@ -468,6 +621,9 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          delete_after?: string | null
+          deletion_requested_at?: string | null
+          deletion_requested_by?: string | null
           id?: string
           name: string
           updated_at?: string
@@ -475,6 +631,9 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          delete_after?: string | null
+          deletion_requested_at?: string | null
+          deletion_requested_by?: string | null
           id?: string
           name?: string
           updated_at?: string
@@ -588,6 +747,45 @@ export type Database = {
           },
         ]
       }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          user_agent: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       streamhubs: {
         Row: {
           api_version: string | null
@@ -673,6 +871,7 @@ export type Database = {
     }
     Functions: {
       accept_invitation: { Args: { _token: string }; Returns: string }
+      acknowledge_alert: { Args: { _id: string }; Returns: undefined }
       can_assign_role: {
         Args: {
           _actor: Database["public"]["Enums"]["org_role"]
@@ -691,6 +890,33 @@ export type Database = {
         Args: { _org: string; _user: string }
         Returns: boolean
       }
+      can_see_alert: {
+        Args: {
+          _input: string
+          _org: string
+          _roles: Database["public"]["Enums"]["org_role"][]
+        }
+        Returns: boolean
+      }
+      cancel_organization_deletion: {
+        Args: { _org: string }
+        Returns: undefined
+      }
+      claim_alert_push: {
+        Args: { _alert: string }
+        Returns: {
+          auth: string
+          endpoint: string
+          event: string
+          input_label: string
+          locale: string
+          org_name: string
+          p256dh: string
+          payload: Json
+          streamhub_label: string
+          subscription_id: string
+        }[]
+      }
       command_read_scope: { Args: { _org: string }; Returns: string }
       create_invitation: {
         Args: {
@@ -702,6 +928,7 @@ export type Database = {
       }
       create_organization: { Args: { _name: string }; Returns: string }
       get_invitation: { Args: { _token: string }; Returns: Json }
+      has_fresh_code: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_org_access: { Args: { _org: string }; Returns: boolean }
       is_org_member: { Args: { _org: string }; Returns: boolean }
       list_command_log: {
@@ -713,6 +940,7 @@ export type Database = {
           _limit?: number
           _org: string
           _phase?: string
+          _search?: string
           _to?: string
           _type?: string
           _user?: string
@@ -724,6 +952,9 @@ export type Database = {
           id: string
           input_id: string
           input_label: string
+          late_at: string
+          late_error: string
+          late_status: string
           output_label: string
           params: Json
           phase: string
@@ -758,7 +989,41 @@ export type Database = {
         Args: { _org: string }
         Returns: Database["public"]["Enums"]["org_role"]
       }
+      org_suspended: { Args: { _org: string }; Returns: boolean }
+      purge_deleted_organizations: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      raise_alert: {
+        Args: {
+          _event: string
+          _input: string
+          _key: string
+          _org: string
+          _payload: Json
+        }
+        Returns: string
+      }
+      request_organization_deletion: {
+        Args: { _name: string; _org: string }
+        Returns: string
+      }
+      resolve_alert: {
+        Args: { _event: string; _input: string; _key: string; _org: string }
+        Returns: number
+      }
       revoke_invitation: { Args: { _id: string }; Returns: undefined }
+      run_watchdog: { Args: Record<PropertyKey, never>; Returns: number }
+      save_push_subscription: {
+        Args: {
+          _auth: string
+          _endpoint: string
+          _p256dh: string
+          _user_agent: string
+        }
+        Returns: string
+      }
+      seed_alert_rules: { Args: { _org: string }; Returns: undefined }
       sim_apply_tick: {
         Args: {
           _hub: string
@@ -781,6 +1046,10 @@ export type Database = {
         Args: { _command: string; _error: string; _hub: string }
         Returns: boolean
       }
+      sim_late_result: {
+        Args: { _command: string; _hub: string }
+        Returns: boolean
+      }
       sim_remove_hub: { Args: { _hub: string }; Returns: boolean }
       sim_report_hub: {
         Args: {
@@ -792,6 +1061,10 @@ export type Database = {
       }
       sim_send_preview: {
         Args: { _hub: string; _input: string; _payload: Json }
+        Returns: boolean
+      }
+      sim_start_command: {
+        Args: { _command: string; _hub: string }
         Returns: boolean
       }
       sim_touch_previews: {

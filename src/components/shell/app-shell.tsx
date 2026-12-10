@@ -12,6 +12,23 @@ import { DetailPanelContext } from "./detail-panel";
 import { LiveBrandWatcher } from "./live-brand";
 import { navItemsFor } from "./nav-items";
 
+/** Number of open alerts on the Alarms entry: the error colour with the count, read out in words. */
+function AlarmBadge({ value, className }: { value: string; className?: string }) {
+  const { t } = useI18n();
+  return (
+    <span
+      data-alarm-badge
+      className={cn(
+        "inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-error px-1.5 text-xs font-semibold text-on-error tabular-nums",
+        className,
+      )}
+    >
+      <span aria-hidden="true">{value}</span>
+      <span className="sr-only">{t("alert.badge", { count: value })}</span>
+    </span>
+  );
+}
+
 /**
  * App frame. Below 1024 px: top bar, content, bottom navigation. From 1024 px: sidebar on the
  * left, status bar on top, content in the centre and, while a section fills it, a 400 px detail panel on the right.
@@ -21,7 +38,10 @@ export function AppShell({
   headerEnd,
   role,
   orgId,
+  alarmBadge,
 }: {
+  /** Open alerts, as shown on the Alarms tab ("3", "99+"); nothing when there is none. */
+  alarmBadge?: string | null | undefined;
   children: ReactNode;
   /** Role in the organization in use: sections it may not open are left out of the navigation. */
   role?: OrgRole | undefined;
@@ -65,6 +85,7 @@ export function AppShell({
           >
             <Icon aria-hidden="true" className="size-5 shrink-0" />
             {t(label)}
+            {to === "/allarmi" && alarmBadge ? <AlarmBadge value={alarmBadge} className="ml-auto" /> : null}
           </Link>
         ))}
       </nav>
@@ -105,7 +126,12 @@ export function AppShell({
             to={to}
             className="focus-ring -outline-offset-2 flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 border-t-2 border-transparent px-1 text-xs font-medium text-text-muted data-[status=active]:border-info data-[status=active]:font-semibold data-[status=active]:text-text"
           >
-            <Icon aria-hidden="true" className="size-6 shrink-0" />
+            <span className="relative">
+              <Icon aria-hidden="true" className="size-6 shrink-0" />
+              {to === "/allarmi" && alarmBadge ? (
+                <AlarmBadge value={alarmBadge} className="absolute -top-2 left-4" />
+              ) : null}
+            </span>
             <span className="max-w-full truncate">{t(label)}</span>
           </Link>
         ))}

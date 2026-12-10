@@ -18,6 +18,8 @@ export interface LogEntry {
   /** Error reported by the Agent when the command failed. */
   error: string | null;
   duration: string | null;
+  /** A result that arrived after the command was closed, in words. */
+  late?: string | null | undefined;
 }
 
 export interface CommandLogListProps {
@@ -66,6 +68,9 @@ export function CommandLogList({ entries, layout, className }: CommandLogListPro
             {entry.error ? (
               <span className="text-xs break-words text-text-muted">{entry.error}</span>
             ) : null}
+            {entry.late ? (
+              <span data-late className="text-xs break-words text-text-muted">{entry.late}</span>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -102,6 +107,9 @@ export function CommandLogList({ entries, layout, className }: CommandLogListPro
                 <CommandPhaseBadge phase={entry.phase} />
                 {entry.error ? (
                   <span className="block text-xs break-words text-text-muted">{entry.error}</span>
+                ) : null}
+                {entry.late ? (
+                  <span data-late className="block text-xs break-words text-text-muted">{entry.late}</span>
                 ) : null}
               </td>
               <td className={cn(td, "text-right whitespace-nowrap tabular-nums")}>

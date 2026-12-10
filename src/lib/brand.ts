@@ -8,7 +8,7 @@ export type BrandDot = "brand" | "ready" | "onair" | "stale";
 
 export interface BrandState {
   dot: BrandDot;
-  /** One arm of the symbol turns to the warning colour: a live or connected input lost quality. */
+  /** One arm of the symbol turns to the warning colour: a live feed lost quality. */
   degraded: boolean;
 }
 
@@ -28,9 +28,12 @@ interface BrandInput {
 }
 
 /**
- * State of the organization shown by the logo. Only StreamHubs whose data is current count:
- * with StreamHubs but no current data the dot is grey; with no StreamHub the logo stays plain.
- * On air wins over ready; a degraded link is shown on top of either.
+ * State of the organization shown by the logo: the one rule, in order of priority.
+ * 1. Data of any StreamHub is not current: grey.
+ * 2. A live feed lost quality: red with the amber arm.
+ * 3. A live feed is on air: red.
+ * 4. An input is connected and ready: green.
+ * With no StreamHub, or nothing connected, the logo stays plain.
  */
 export function brandState(
   hubIds: readonly string[],
@@ -38,19 +41,17 @@ export function brandState(
   isHubCurrent: (hubId: string) => boolean,
 ): BrandState {
   if (hubIds.length === 0) return BRAND_DEFAULT;
-  const current = new Set(hubIds.filter(isHubCurrent));
-  if (current.size === 0) return { dot: "stale", degraded: false };
-  let onAir = false;
-  let degraded = false;
-  for (const input of inputs) {
-    if (!current.has(input.streamhub_id)) continue;
-    const stage = inputStage(input);
-    if (stage === "live") onAir = true;
-    if ((stage === "live" || stage === "connected") && (input.quality === "warn" || input.quality === "bad")) {
-      degraded = true;
-    }
-  }
-  return { dot: onAir ? "onair" : "ready", degraded };
+  if (!hubIds.every(isHubCurrent)) return { dot: "stale", degraded: false };
+  const hubs = new Set(hubIds);
+  const stages = inputs.filter((input) => hubs.has(input.streamhub_id)).map((input) => ({
+    stage: inputStage(input),
+    degraded: input.quality === "warn" || input.quality === "bad",
+  }));
+  const live = stages.filter((input) => input.stage === "live");
+  if (live.some((input) => input.degraded)) return { dot: "onair", degraded: true };
+  if (live.length > 0) return { dot: "onair", degraded: false };
+  if (stages.some((input) => input.stage === "connected")) return { dot: "ready", degraded: false };
+  return BRAND_DEFAULT;
 }
 
 /** The state in words, most serious first; null for the plain logo. */

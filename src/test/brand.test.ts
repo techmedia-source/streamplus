@@ -18,32 +18,43 @@ describe("living logo", () => {
     expect(brandIconHref(BRAND_DEFAULT)).toBe("/favicon.svg");
   });
 
-  it("is ready with nothing on air and on air as soon as one input is", () => {
+  it("follows the priority: stale data, degraded live feed, on air, ready", () => {
+    // 4. An input connected and ready: green.
     const ready = brandState(["h"], [input("h", "connected"), input("h", "free")], all);
     expect(ready).toEqual({ dot: "ready", degraded: false });
     expect(brandLabelKey(ready)).toBe("brand.state.ready");
+    // 3. A live feed on air wins over ready inputs.
     const onAir = brandState(["h"], [input("h", "connected"), input("h", "live")], all);
     expect(onAir).toEqual({ dot: "onair", degraded: false });
     expect(brandLabelKey(onAir)).toBe("brand.state.onair");
     expect(brandIconHref(onAir)).toBe("/favicon-onair.svg");
-  });
-
-  it("names a degraded link before on air and ready", () => {
-    const state = brandState(["h"], [input("h", "live"), input("h", "connected", "warn")], all);
-    expect(state).toEqual({ dot: "onair", degraded: true });
-    expect(brandLabelKey(state)).toBe("brand.state.degraded");
-    expect(brandIconHref(state)).toBe("/favicon-onair-degraded.svg");
-    expect(brandState(["h"], [input("h", "connected", "bad")], all)).toEqual({ dot: "ready", degraded: true });
-    // A free input has no link to degrade.
-    expect(brandState(["h"], [input("h", "free", "bad")], all).degraded).toBe(false);
-  });
-
-  it("turns grey when no StreamHub has current data and ignores the stale ones", () => {
-    const stale = brandState(["h"], [input("h", "live")], () => false);
+    // 2. A degraded live feed wins over a healthy one.
+    const degraded = brandState(["h"], [input("h", "live"), input("h", "live", "warn")], all);
+    expect(degraded).toEqual({ dot: "onair", degraded: true });
+    expect(brandLabelKey(degraded)).toBe("brand.state.degraded");
+    expect(brandIconHref(degraded)).toBe("/favicon-onair-degraded.svg");
+    // 1. Stale data wins over everything.
+    const stale = brandState(["h"], [input("h", "live", "bad")], () => false);
     expect(stale).toEqual({ dot: "stale", degraded: false });
     expect(brandLabelKey(stale)).toBe("brand.state.stale");
     expect(brandIconHref(stale)).toBe("/favicon-stale.svg");
-    const mixed = brandState(["a", "b"], [input("a", "live", "bad"), input("b", "connected")], (id) => id === "b");
-    expect(mixed).toEqual({ dot: "ready", degraded: false });
+  });
+
+  it("shows the amber arm only for a feed that is on air", () => {
+    expect(brandState(["h"], [input("h", "connected", "bad")], all)).toEqual({ dot: "ready", degraded: false });
+    expect(brandState(["h"], [input("h", "live"), input("h", "connected", "warn")], all)).toEqual({
+      dot: "onair",
+      degraded: false,
+    });
+  });
+
+  it("turns grey as soon as one StreamHub has stale data", () => {
+    const mixed = brandState(["a", "b"], [input("a", "live"), input("b", "connected")], (id) => id === "b");
+    expect(mixed).toEqual({ dot: "stale", degraded: false });
+  });
+
+  it("stays plain with StreamHubs but nothing connected", () => {
+    expect(brandState(["h"], [input("h", "free", "bad")], all)).toEqual(BRAND_DEFAULT);
+    expect(brandState(["h"], [], all)).toEqual(BRAND_DEFAULT);
   });
 });

@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowRight,
+  BellRing,
   FlaskConical,
   LogOut,
   ScrollText,
@@ -122,6 +123,9 @@ function More() {
               title={current?.orgName ?? t("more.organization")}
               body={t("more.organization.body")}
             />
+          </Link>
+          <Link to="/altro/notifiche" className={rowClass}>
+            <RowBody icon={BellRing} title={t("push.title")} body={t("more.notifications.body")} />
           </Link>
           {logScope !== "none" ? (
             <Link to="/altro/registro" className={rowClass}>

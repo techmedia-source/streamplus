@@ -420,7 +420,8 @@ export interface InputFaults {
   reconnect?: boolean;
 }
 
-export const SIM_HIGH_LOSS_PCT = 3;
+/** Residual loss of the "high loss" fault: past the "bad" threshold and past the default alert rule (5%). */
+export const SIM_HIGH_LOSS_PCT = 6;
 export const SIM_DROP_MESSAGE = "Stream lost";
 
 export interface StepContext {
@@ -704,6 +705,54 @@ export const SIM_HUB_ERRORS = {
   auth_error: "401 Unauthorized: wrong api key (simulated)",
 } as const;
 export type SimHubFault = keyof typeof SIM_HUB_ERRORS;
+
+/** Faults that make the fake Agent send an alert event, as the real Agent will. */
+export type SimAlertFault = "liveDrop" | "disconnected" | "highLoss" | "mute";
+
+export interface SimAlertPlan {
+  event: "live.dropped" | "unit.disconnected" | "loss.high" | "agent.offline";
+  /** The event is about one input, or about the whole fake StreamHub. */
+  scope: "input" | "hub";
+  /** How long the fault must last before the event is sent. */
+  delayMs: number;
+  value?: number;
+  durationS?: number;
+  /** Restoring the fault closes the alert. A dropped live feed is a moment, not a condition. */
+  clears: boolean;
+}
+
+export const SIM_ALERTS: Record<SimAlertFault, SimAlertPlan> = {
+  liveDrop: { event: "live.dropped", scope: "input", delayMs: 0, clears: false },
+  disconnected: { event: "unit.disconnected", scope: "input", delayMs: 0, clears: true },
+  highLoss: {
+    event: "loss.high",
+    scope: "input",
+    delayMs: 10_000,
+    value: SIM_HIGH_LOSS_PCT,
+    durationS: 10,
+    clears: true,
+  },
+  mute: { event: "agent.offline", scope: "hub", delayMs: 60_000, durationS: 60, clears: true },
+};
+
+/**
+ * What the fake Agent does with a new command:
+ * - `ignore`: the Agent is silent, the command stays queued and expires;
+ * - `fail`: it starts and fails, because StreamHub does not answer;
+ * - `stall`: it starts and never ends: the database closes it after 60 seconds;
+ * - `complete`: it starts and is done after the simulator's delay.
+ */
+export type SimCommandPlan = "ignore" | "fail" | "stall" | "complete";
+
+export function simCommandPlan(faults: {
+  mute: boolean;
+  hubFault: SimHubFault | null;
+  noResponse: boolean;
+}): SimCommandPlan {
+  if (faults.mute) return "ignore";
+  if (faults.noResponse) return "stall";
+  return faults.hubFault ? "fail" : "complete";
+}
 
 /** A queued command is due once it has waited the simulator's delay. */
 export function isCommandDue(createdAt: number, now: number): boolean {

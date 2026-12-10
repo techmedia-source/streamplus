@@ -1,4 +1,5 @@
 ## src/components rules (StreamPlus)
 
 - The logo is drawn only by `BrandLogo` / `BrandMark` (`src/components/streamplus/brand.tsx`, geometry from the visual identity PDF); under 140 px wide use the mark, the pay off only from 320 px; tab and app icons in `public/` are generated from the same geometry. Why: one drawing, brand usage rules.
-- The living logo state is `brandState` (`src/lib/brand.ts`), fed by `LiveBrandWatcher` in the shell, which also swaps the tab icon among the static `public/favicon-*.svg`; the state is always also written as text. Why: status is never colour alone, and tab icons cannot read the tokens.
+- The living logo state is `brandState` (`src/lib/brand.ts`), the one rule in priority order: stale data of any StreamHub (grey), a degraded live feed (red with amber arm), a live feed (red), a connected input (green), otherwise plain. `LiveBrandWatcher` in the shell feeds it and swaps the tab icon among the static `public/favicon-*.svg`; the state is always also written as text. Why: owner's rule; status is never colour alone, and tab icons cannot read the tokens.
+- The number of open alerts on the Alarms entry is `alertBadge`, drawn by the shell in the error colour with the count also read out in words. Why: red means on air only, and status is never colour alone.

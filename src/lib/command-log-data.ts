@@ -36,6 +36,7 @@ async function fetchLogPage(
     ...(filters.input ? { _input: filters.input } : {}),
     ...(filters.type ? { _type: filters.type } : {}),
     ...(filters.phase ? { _phase: filters.phase } : {}),
+    ...(filters.search ? { _search: filters.search } : {}),
     ...(cursor ? { _before: cursor.before, _before_id: cursor.beforeId } : {}),
   });
   if (error) throw error;

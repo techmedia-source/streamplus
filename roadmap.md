@@ -4,7 +4,7 @@ Fatto: accesso (password, link via email, recupero password), organizzazioni, ru
 
 - [ ] Prova completa con un account vero (registrazione, conferma email, creazione organizzazione, codice, invito accettato): attende la prima registrazione dell'utente; da qui non si possono creare sessioni sul suo Supabase.
 - [ ] Email di invito automatiche: attende la configurazione del dominio email.
-- [ ] Service worker per l'uso offline (passo dedicato, con la skill PWA).
+- [ ] Service worker per l'uso offline (passo dedicato, con la skill PWA); oggi esiste solo il piccolo servizio delle notifiche.
 - [ ] Prova del Simulatore con l'account vero dell'utente (ciclo ogni 2 secondi e comando di prova completato in tempo reale): da qui non si possono aprire sessioni sul suo Supabase.
 - [ ] Regola di conservazione per link_samples quando arriverà l'Agent vero (non richiesta finora).
 - [ ] Schermata per modificare le soglie di qualità (owner e admin): non richiesta finora, le soglie si tarano nel pilota.
@@ -24,7 +24,6 @@ Fatto: "Agent in avvio" con hub_status vuoto; guasti del simulatore con "riprist
 
 - [ ] Prova del Dettaglio ingresso e dei guasti con l'account vero e il Simulatore aperto in un'altra scheda: da qui non si possono aprire sessioni sul Supabase dell'utente.
 - [ ] Verificare con lo StreamHub vero a quale registrazione (unità o StreamHub) si riferisce lo stato riportato per un ingresso: oggi si assume StreamHub.
-- [ ] Simulatore: lo stato "in esecuzione" non viene simulato (i comandi passano da in coda a fatto o fallito).
 
 Fatto (prompt 5): schermata Regia (matrice ingressi attivi × uscite per tipo, foglio di conferma, comandi route.sdi e route.ip, uscite bloccate con lucchetto, NDI in sola lettura con "comando non ancora disponibile", solo owner, admin e regia; su telefono un tipo di uscita alla volta); Registro in Altro (filtri nell'indirizzo, pagine da 50, esportazione CSV, immutabile; nella RLS owner, admin e regia vedono tutto, gli operatori solo i propri comandi, i viewer nulla); simulatore con 4 SDI (una bloccata), 2 NDI, 2 IP e instradamenti.
 
@@ -35,13 +34,19 @@ Fatto (prompt 5): schermata Regia (matrice ingressi attivi × uscite per tipo, f
 
 Fatto (10 dicembre 2026): correzioni al Registro (comandi conservati quando si cancella ingresso o StreamHub, fotografia dei nomi all'invio, pulizia automatica oltre 12 mesi alle 03:14 UTC, apostrofo nel CSV, "scaduto" solo se ancora in coda); immagine coordinata v1.0 (logo, icone della scheda e dell'app, logo vivo nella cornice e nella scheda del browser, sezione Marchio nel catalogo).
 
-- [ ] Comando fermo "in esecuzione": se l'Agent si blocca a metà resta così senza limite; l'Agent vero dovrà scrivere un esito al riavvio.
 - [ ] Conferma dell'utente: punto del logo nel tema chiaro con il rosso del tema chiaro (#C4221A) invece del rosso del PDF; logo vivo attivo sia nell'app sia nell'icona della scheda.
 - [ ] Prova di logo vivo e Registro con l'account vero: da qui non si possono aprire sessioni sul Supabase dell'utente.
 
-## In attesa di "procedi" (10/12/2026)
-- [ ] Logo vivo: funzione unica con priorità grigio > rosso+braccio ambra > rosso > verde, con test
-- [ ] Comandi "running" da oltre 60 s → failed "Nessun esito dall'Agent" con controllo ogni minuto (indice parziale su running) e allarme "comando senza risposta"; esito tardivo in late_result/late_at, mostrato nel Registro; stessa regola nel simulatore
-- [ ] Cancellazione organizzazione: solo owner, sospensione 30 giorni (entrano solo gli owner, export Registro, annullamento; altri vedono "Organizzazione sospesa: contatta l'owner"; database rifiuta comandi, nessun allarme), poi job di cancellazione; ripristino da qualunque owner fino al 30° giorno; email agli owner (avvio, -7 giorni, -1 giorno: serve il dominio email); avvio e ripristino nel Registro
-- [ ] Registro: ricerca per nome su input_label e output_label
-- [ ] Prompt 6: alert_rules, alerts, push_subscriptions; Web Push VAPID; Edge Function dispatch-alerts; schermata Allarmi con "Ci penso io" e badge; cinque regole di default
+Fatto (10 dicembre 2026, sera): logo vivo con regola unica in ordine di priorità; comandi "in esecuzione" da oltre 60 s chiusi dal database come falliti con "Nessun esito dall'Agent" (controllo ogni minuto) ed esito in ritardo conservato a parte; cancellazione dell'organizzazione con sospensione di 30 giorni, ripristino e pulizia giornaliera (03:41 UTC, 04:41 ora italiana); ricerca per nome nel Registro; allarmi (regole, schermata Allarmi con "Ci penso io", numero sulla voce, sei regole di default), notifiche Web Push (pagina Altro → Notifiche con istruzioni iPhone), indirizzo dispatch-alerts; simulatore con stato "in esecuzione", guasto "Comandi senza risposta", esito in ritardo ed eventi di allarme.
+
+- [ ] Email agli owner per la cancellazione (avvio, 7 giorni prima, 1 giorno prima): attende il dominio email; oggi non parte nessuna email e l'app non ne promette.
+- [ ] Prova delle notifiche su un telefono vero (iPhone dalla schermata Home, Android): da qui si è potuto verificare solo che la notifica viene cifrata e firmata, non la consegna.
+- [ ] Prova di Allarmi, sospensione e cancellazione con l'account vero: da qui non si possono aprire sessioni sul Supabase dell'utente. In particolare il codice "appena inserito" (ultimi 10 minuti) per avviare la cancellazione va provato con una vera app di autenticazione.
+- [ ] dispatch-alerts è un indirizzo dell'app (/api/public/dispatch-alerts), non una Edge Function: in questo progetto non se ne possono creare. Funziona sul sito pubblicato (e sull'anteprima per le prove); l'app non è ancora pubblicata.
+- [ ] Database Webhook facoltativo su Supabase (tabella alerts, evento INSERT → dispatch-alerts con la chiave di servizio): fa partire le notifiche degli allarmi aperti dal database (comando senza risposta, Agent offline) anche quando nessuno ha l'app aperta. Senza, partono quando almeno un'app è aperta. Lo configura l'utente dopo la pubblicazione.
+- [ ] Specifica dell'Agent, in aggiunta: invia gli eventi live.dropped, unit.disconnected, loss.high (con value e duration_s), output.error (con key = uscita) a dispatch-alerts con la chiave di servizio, e payload.resolved = true quando la condizione rientra; scrive lo stato "running" quando prende in carico un comando.
+- [ ] Contatto per le notifiche (VAPID_SUBJECT, un indirizzo mailto: dell'organizzazione): oggi si usa l'indirizzo del progetto Supabase.
+- [ ] Miniature di un'organizzazione cancellata: i file nel bucket previews restano e vanno eliminati a parte.
+- [ ] Regole di allarme: oggi si accendono e spengono; soglia, durata, fascia oraria e destinatari esistono nel database ma non hanno ancora una schermata di modifica.
+- [ ] Simulatore: nessun guasto per "uscita in errore"; la prova dei nuovi guasti richiede l'account vero.
+- [ ] Conferme dell'utente: "Comando senza risposta" come sesta regola di default; esito in ritardo accettato una sola volta; "Ci penso io" non annullabile e sposta l'allarme nello storico; logo vivo grigio appena uno StreamHub ha dati fermi; Agent offline segnalato dopo 60 s.

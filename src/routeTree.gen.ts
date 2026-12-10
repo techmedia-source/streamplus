@@ -20,11 +20,13 @@ import { Route as AuthenticatedDiretteRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedMappaRouteImport } from './routes/_authenticated/mappa'
 import { Route as AuthenticatedRegiaRouteImport } from './routes/_authenticated/regia'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as AuthenticatedAltroNotificheRouteImport } from './routes/_authenticated/altro_.notifiche'
 import { Route as AuthenticatedAltroOrganizzazioneRouteImport } from './routes/_authenticated/altro_.organizzazione'
 import { Route as AuthenticatedAltroRegistroRouteImport } from './routes/_authenticated/altro_.registro'
 import { Route as AuthenticatedAltroSicurezzaRouteImport } from './routes/_authenticated/altro_.sicurezza'
 import { Route as AuthenticatedAltroSimulatoreRouteImport } from './routes/_authenticated/altro_.simulatore'
 import { Route as AuthenticatedDiretteInputIdRouteImport } from './routes/_authenticated/dirette_.$inputId'
+import { Route as ApiPublicDispatchAlertsRouteImport } from './routes/api/public/dispatch-alerts'
 import { Route as AuthenticatedAltroStreamhubHubIdInstallazioneRouteImport } from './routes/_authenticated/altro_.streamhub.$hubId.installazione'
 
 const IndexRoute = IndexRouteImport.update({
@@ -81,6 +83,12 @@ const InviteTokenRoute = InviteTokenRouteImport.update({
   path: '/invite/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAltroNotificheRoute =
+  AuthenticatedAltroNotificheRouteImport.update({
+    id: '/altro_/notifiche',
+    path: '/altro/notifiche',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedAltroOrganizzazioneRoute =
   AuthenticatedAltroOrganizzazioneRouteImport.update({
     id: '/altro_/organizzazione',
@@ -111,6 +119,11 @@ const AuthenticatedDiretteInputIdRoute =
     path: '/dirette/$inputId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const ApiPublicDispatchAlertsRoute = ApiPublicDispatchAlertsRouteImport.update({
+  id: '/api/public/dispatch-alerts',
+  path: '/api/public/dispatch-alerts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAltroStreamhubHubIdInstallazioneRoute =
   AuthenticatedAltroStreamhubHubIdInstallazioneRouteImport.update({
     id: '/altro_/streamhub/$hubId/installazione',
@@ -129,11 +142,13 @@ export interface FileRoutesByFullPath {
   '/mappa': typeof AuthenticatedMappaRoute
   '/regia': typeof AuthenticatedRegiaRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/altro/notifiche': typeof AuthenticatedAltroNotificheRoute
   '/altro/organizzazione': typeof AuthenticatedAltroOrganizzazioneRoute
   '/altro/registro': typeof AuthenticatedAltroRegistroRoute
   '/altro/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
   '/altro/simulatore': typeof AuthenticatedAltroSimulatoreRoute
   '/dirette/$inputId': typeof AuthenticatedDiretteInputIdRoute
+  '/api/public/dispatch-alerts': typeof ApiPublicDispatchAlertsRoute
   '/altro/streamhub/$hubId/installazione': typeof AuthenticatedAltroStreamhubHubIdInstallazioneRoute
 }
 export interface FileRoutesByTo {
@@ -147,11 +162,13 @@ export interface FileRoutesByTo {
   '/mappa': typeof AuthenticatedMappaRoute
   '/regia': typeof AuthenticatedRegiaRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/altro/notifiche': typeof AuthenticatedAltroNotificheRoute
   '/altro/organizzazione': typeof AuthenticatedAltroOrganizzazioneRoute
   '/altro/registro': typeof AuthenticatedAltroRegistroRoute
   '/altro/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
   '/altro/simulatore': typeof AuthenticatedAltroSimulatoreRoute
   '/dirette/$inputId': typeof AuthenticatedDiretteInputIdRoute
+  '/api/public/dispatch-alerts': typeof ApiPublicDispatchAlertsRoute
   '/altro/streamhub/$hubId/installazione': typeof AuthenticatedAltroStreamhubHubIdInstallazioneRoute
 }
 export interface FileRoutesById {
@@ -167,11 +184,13 @@ export interface FileRoutesById {
   '/_authenticated/mappa': typeof AuthenticatedMappaRoute
   '/_authenticated/regia': typeof AuthenticatedRegiaRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/_authenticated/altro_/notifiche': typeof AuthenticatedAltroNotificheRoute
   '/_authenticated/altro_/organizzazione': typeof AuthenticatedAltroOrganizzazioneRoute
   '/_authenticated/altro_/registro': typeof AuthenticatedAltroRegistroRoute
   '/_authenticated/altro_/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
   '/_authenticated/altro_/simulatore': typeof AuthenticatedAltroSimulatoreRoute
   '/_authenticated/dirette_/$inputId': typeof AuthenticatedDiretteInputIdRoute
+  '/api/public/dispatch-alerts': typeof ApiPublicDispatchAlertsRoute
   '/_authenticated/altro_/streamhub/$hubId/installazione': typeof AuthenticatedAltroStreamhubHubIdInstallazioneRoute
 }
 export interface FileRouteTypes {
@@ -187,11 +206,13 @@ export interface FileRouteTypes {
     | '/mappa'
     | '/regia'
     | '/invite/$token'
+    | '/altro/notifiche'
     | '/altro/organizzazione'
     | '/altro/registro'
     | '/altro/sicurezza'
     | '/altro/simulatore'
     | '/dirette/$inputId'
+    | '/api/public/dispatch-alerts'
     | '/altro/streamhub/$hubId/installazione'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -205,11 +226,13 @@ export interface FileRouteTypes {
     | '/mappa'
     | '/regia'
     | '/invite/$token'
+    | '/altro/notifiche'
     | '/altro/organizzazione'
     | '/altro/registro'
     | '/altro/sicurezza'
     | '/altro/simulatore'
     | '/dirette/$inputId'
+    | '/api/public/dispatch-alerts'
     | '/altro/streamhub/$hubId/installazione'
   id:
     | '__root__'
@@ -224,11 +247,13 @@ export interface FileRouteTypes {
     | '/_authenticated/mappa'
     | '/_authenticated/regia'
     | '/invite/$token'
+    | '/_authenticated/altro_/notifiche'
     | '/_authenticated/altro_/organizzazione'
     | '/_authenticated/altro_/registro'
     | '/_authenticated/altro_/sicurezza'
     | '/_authenticated/altro_/simulatore'
     | '/_authenticated/dirette_/$inputId'
+    | '/api/public/dispatch-alerts'
     | '/_authenticated/altro_/streamhub/$hubId/installazione'
   fileRoutesById: FileRoutesById
 }
@@ -239,6 +264,7 @@ export interface RootRouteChildren {
   CatalogRoute: typeof CatalogRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   InviteTokenRoute: typeof InviteTokenRoute
+  ApiPublicDispatchAlertsRoute: typeof ApiPublicDispatchAlertsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -320,6 +346,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InviteTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/altro_/notifiche': {
+      id: '/_authenticated/altro_/notifiche'
+      path: '/altro/notifiche'
+      fullPath: '/altro/notifiche'
+      preLoaderRoute: typeof AuthenticatedAltroNotificheRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/altro_/organizzazione': {
       id: '/_authenticated/altro_/organizzazione'
       path: '/altro/organizzazione'
@@ -355,6 +388,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDiretteInputIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/api/public/dispatch-alerts': {
+      id: '/api/public/dispatch-alerts'
+      path: '/api/public/dispatch-alerts'
+      fullPath: '/api/public/dispatch-alerts'
+      preLoaderRoute: typeof ApiPublicDispatchAlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/altro_/streamhub/$hubId/installazione': {
       id: '/_authenticated/altro_/streamhub/$hubId/installazione'
       path: '/altro/streamhub/$hubId/installazione'
@@ -371,6 +411,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedDiretteRoute: typeof AuthenticatedDiretteRoute
   AuthenticatedMappaRoute: typeof AuthenticatedMappaRoute
   AuthenticatedRegiaRoute: typeof AuthenticatedRegiaRoute
+  AuthenticatedAltroNotificheRoute: typeof AuthenticatedAltroNotificheRoute
   AuthenticatedAltroOrganizzazioneRoute: typeof AuthenticatedAltroOrganizzazioneRoute
   AuthenticatedAltroRegistroRoute: typeof AuthenticatedAltroRegistroRoute
   AuthenticatedAltroSicurezzaRoute: typeof AuthenticatedAltroSicurezzaRoute
@@ -385,6 +426,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedDiretteRoute: AuthenticatedDiretteRoute,
   AuthenticatedMappaRoute: AuthenticatedMappaRoute,
   AuthenticatedRegiaRoute: AuthenticatedRegiaRoute,
+  AuthenticatedAltroNotificheRoute: AuthenticatedAltroNotificheRoute,
   AuthenticatedAltroOrganizzazioneRoute: AuthenticatedAltroOrganizzazioneRoute,
   AuthenticatedAltroRegistroRoute: AuthenticatedAltroRegistroRoute,
   AuthenticatedAltroSicurezzaRoute: AuthenticatedAltroSicurezzaRoute,
@@ -405,6 +447,7 @@ const rootRouteChildren: RootRouteChildren = {
   CatalogRoute: CatalogRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   InviteTokenRoute: InviteTokenRoute,
+  ApiPublicDispatchAlertsRoute: ApiPublicDispatchAlertsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -8,6 +8,8 @@ import {
   type PreviewFrame,
 } from "@/contracts/agent-contract";
 
+import { dispatchAlert } from "./alert-dispatch.server";
+import type { AlertEvent } from "./alerts";
 import { isPreviewHost } from "./environment";
 import { PREVIEW_BUCKET, previewPath } from "./inputs";
 import {
@@ -106,7 +108,7 @@ export async function settleSimulatedCommand(
     .from("commands")
     .select("id, input_id, type, params, created_at")
     .eq("streamhub_id", hubId)
-    .eq("status", "queued")
+    .in("status", ["queued", "running"])
     .eq("id", commandId)
     .maybeSingle();
   if (found.error) throw new Error(found.error.message);
@@ -149,6 +151,77 @@ export async function settleSimulatedCommand(
   });
   if (completed.error) throw new Error(completed.error.message);
   return completed.data;
+}
+
+/** The fake Agent takes a command in charge: queued becomes running. */
+export async function startSimulatedCommand(orgId: string, commandId: string): Promise<boolean> {
+  const db = await admin();
+  const hubId = await findHub(db, orgId);
+  if (!hubId) return false;
+  const started = await db.rpc("sim_start_command", { _hub: hubId, _command: commandId });
+  if (started.error) throw new Error(started.error.message);
+  return started.data;
+}
+
+/**
+ * The fake Agent finally reports a command it had left without a result. Still running: it ends
+ * normally. Already closed by the database: the result is stored as a late result.
+ */
+export async function deliverLateResult(
+  orgId: string,
+  commandId: string,
+): Promise<"done" | "late" | "none"> {
+  if (await settleSimulatedCommand(orgId, commandId, null)) return "done";
+  const db = await admin();
+  const hubId = await findHub(db, orgId);
+  if (!hubId) return "none";
+  const late = await db.rpc("sim_late_result", { _hub: hubId, _command: commandId });
+  if (late.error) throw new Error(late.error.message);
+  return late.data ? "late" : "none";
+}
+
+export interface SimAlertInput {
+  event: AlertEvent;
+  inputId: string | null;
+  resolved: boolean;
+  value?: number | undefined;
+  durationS?: number | undefined;
+}
+
+/**
+ * The fake Agent reports an event, exactly as the real one posts it to `dispatch-alerts`: the
+ * database evaluates the rule and opens or closes the alert, then the notifications go out.
+ * Only for the simulated StreamHub and its own inputs.
+ */
+export async function raiseSimulatedAlert(orgId: string, alert: SimAlertInput) {
+  const db = await admin();
+  const hubId = await findHub(db, orgId);
+  if (!hubId) return { opened: false, resolved: 0, notified: 0 };
+  const asserted = await db.rpc("sim_assert_hub", { _hub: hubId });
+  if (asserted.error) throw new Error(asserted.error.message);
+  if (alert.inputId) {
+    const input = await db
+      .from("inputs")
+      .select("id")
+      .eq("id", alert.inputId)
+      .eq("streamhub_id", hubId)
+      .maybeSingle();
+    if (input.error || !input.data) throw new Error("forbidden");
+  }
+  const result = await dispatchAlert(db, {
+    kind: "event",
+    orgId,
+    event: alert.event,
+    inputId: alert.inputId,
+    payload: {
+      streamhub_id: hubId,
+      ...(alert.inputId ? {} : { key: hubId }),
+      ...(alert.resolved ? { resolved: true } : {}),
+      ...(alert.value === undefined ? {} : { value: alert.value }),
+      ...(alert.durationS === undefined ? {} : { duration_s: alert.durationS }),
+    },
+  });
+  return { opened: result.opened, resolved: result.resolved, notified: result.notified };
 }
 
 export interface SimTickPayload {

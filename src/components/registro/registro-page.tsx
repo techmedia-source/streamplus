@@ -1,6 +1,6 @@
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { ArrowLeft, Download, FilterX, Lock, RefreshCw, ScrollText } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { useAccess } from "@/components/account/access-context";
@@ -15,7 +15,9 @@ import {
   isLogPhase,
   LOG_EXPORT_MAX_ROWS,
   LOG_PHASES,
+  LOG_SEARCH_MAX,
   logFileName,
+  logSearch,
   toCsv,
   type LogFilters,
   type LogRow,
@@ -26,7 +28,13 @@ import {
   useLogInputs,
   useLogUsers,
 } from "@/lib/command-log-data";
-import { commandLabelKey, commandValue } from "@/lib/command-text";
+import {
+  commandErrorKey,
+  commandLabelKey,
+  commandValue,
+  lateResultKey,
+  ORG_EVENT,
+} from "@/lib/command-text";
 import type { CommandStatus } from "@/lib/commands";
 import { deliverFile } from "@/lib/downloads";
 import { errorKey } from "@/lib/errors";
@@ -38,6 +46,9 @@ const route = getRouteApi("/_authenticated/altro_/registro");
 
 /** A file ready sooner than this is saved by the same tap that asked for it. */
 const DIRECT_DOWNLOAD_MS = 800;
+
+/** Types offered by the filter: the commands and the organization events the database writes. */
+const LOG_TYPES: string[] = [...Object.values(COMMAND), ...Object.values(ORG_EVENT)];
 
 const phaseLabel = {
   queued: "cmd.phase.queued",
@@ -96,8 +107,9 @@ function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, 
       ...(search.ingresso ? { input: search.ingresso } : {}),
       ...(search.tipo ? { type: search.tipo } : {}),
       ...(isLogPhase(search.esito) ? { phase: search.esito } : {}),
+      ...(logSearch(search.cerca) ? { search: logSearch(search.cerca) } : {}),
     }),
-    [search.da, search.a, search.utente, search.ingresso, search.tipo, search.esito, scope],
+    [search.da, search.a, search.utente, search.ingresso, search.tipo, search.esito, search.cerca, scope],
   );
   const filtered = Object.keys(filters).length > 0;
 
@@ -109,7 +121,10 @@ function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, 
   const [exporting, setExporting] = useState(false);
   const [ready, setReady] = useState<{ blob: Blob; name: string; count: number } | null>(null);
 
-  const setFilter = (key: "da" | "a" | "utente" | "ingresso" | "tipo" | "esito", value: string) => {
+  const setFilter = (
+    key: "da" | "a" | "utente" | "ingresso" | "tipo" | "esito" | "cerca",
+    value: string,
+  ) => {
     setReady(null);
     void navigate({
       to: ".",
@@ -120,7 +135,18 @@ function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, 
       },
     });
   };
+  // The name is searched a moment after typing stops, so the list does not reload at every key.
+  const [nameText, setNameText] = useState(search.cerca ?? "");
+  useEffect(() => {
+    const wanted = logSearch(nameText) ?? "";
+    if (wanted === (search.cerca ?? "")) return;
+    const timer = window.setTimeout(() => setFilter("cerca", wanted), 350);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setFilter changes identity at every render
+  }, [nameText, search.cerca]);
+
   const reset = () => {
+    setNameText("");
     setReady(null);
     void navigate({ to: ".", replace: true, search: {} });
   };
@@ -164,8 +190,22 @@ function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, 
     if (value !== null && row.type === COMMAND.liveSetBitrate) {
       return t("unit.kbps", { value: number(value) });
     }
+    if (row.type === ORG_EVENT.deletionRequested) {
+      const after = (row.params as { delete_after?: unknown } | null)?.delete_after;
+      return typeof after === "string" ? t("log.deleteAfter", { date: dateTime(after) }) : null;
+    }
     const raw = JSON.stringify(row.params ?? {});
     return raw === "{}" || raw === "null" ? null : raw;
+  };
+  const errorText = (error: string | null) => {
+    const key = commandErrorKey(error);
+    return key ? t(key) : error;
+  };
+  const lateText = (row: LogRow): string | null => {
+    const key = lateResultKey(row.late_status);
+    if (!key) return null;
+    const outcome = t(key);
+    return row.late_error ? `${outcome} · ${row.late_error}` : outcome;
   };
   const phaseOf = (row: LogRow): CommandStatus => (isLogPhase(row.phase) ? row.phase : "queued");
 
@@ -177,7 +217,8 @@ function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, 
     command: commandText(row.type),
     params: paramsText(row),
     phase: phaseOf(row),
-    error: row.error,
+    error: errorText(row.error),
+    late: lateText(row),
     duration: formatDuration(row.duration_ms, localeTag),
   }));
 
@@ -199,6 +240,8 @@ function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, 
         t("log.csv.replaced"),
         t("log.col.outcome"),
         t("log.csv.error"),
+        t("log.csv.late"),
+        t("log.csv.lateAt"),
         t("log.csv.durationMs"),
         t("log.csv.id"),
       ];
@@ -213,7 +256,9 @@ function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, 
         paramsText(row),
         row.replaced_input_label,
         t(phaseLabel[phaseOf(row)]),
-        row.error,
+        errorText(row.error),
+        lateText(row),
+        row.late_at,
         row.duration_ms,
         row.id,
       ]);
@@ -265,6 +310,14 @@ function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, 
           min={filters.from}
           onChange={(event) => setFilter("a", event.target.value)}
         />
+        <TextField
+          label={t("log.filter.name")}
+          hint={t("log.filter.name.hint")}
+          type="search"
+          value={nameText}
+          maxLength={LOG_SEARCH_MAX}
+          onChange={(event) => setNameText(event.target.value)}
+        />
         {scope === "all" ? (
           <SelectField
             label={t("log.col.user")}
@@ -307,12 +360,12 @@ function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, 
           onChange={(event) => setFilter("tipo", event.target.value)}
         >
           <option value="">{t("log.filter.anyType")}</option>
-          {Object.values(COMMAND).map((type) => (
+          {LOG_TYPES.map((type) => (
             <option key={type} value={type}>
               {commandText(type)}
             </option>
           ))}
-          {filters.type && !(Object.values(COMMAND) as string[]).includes(filters.type) ? (
+          {filters.type && !LOG_TYPES.includes(filters.type) ? (
             <option value={filters.type}>{filters.type}</option>
           ) : null}
         </SelectField>

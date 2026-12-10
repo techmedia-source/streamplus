@@ -17,6 +17,7 @@ import {
 } from "@/components/streamplus";
 import { parseRouteParams } from "@/contracts/agent-contract";
 import { useI18n } from "@/i18n";
+import { commandErrorKey } from "@/lib/command-text";
 import { commandPhase } from "@/lib/commands";
 import { errorKey } from "@/lib/errors";
 import { useNow } from "@/lib/freshness";
@@ -263,7 +264,7 @@ function Matrix({ orgId }: { orgId: string }) {
                 key={command.id}
                 label={commandLabel(command)}
                 phase={commandPhase(command, now)}
-                error={command.error}
+                error={commandErrorKey(command.error) ? t("cmd.error.noResult") : command.error}
                 sentAt={new Date(command.created_at).getTime()}
               />
             ))}

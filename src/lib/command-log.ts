@@ -44,6 +44,10 @@ export interface LogRow {
   /** Input that was on that output when the route command was sent. */
   replaced_input_label: string | null;
   streamhub_label: string | null;
+  /** Result the Agent wrote after the command was closed for lack of one: done, failed or rejected. */
+  late_status: string | null;
+  late_error: string | null;
+  late_at: string | null;
 }
 
 export interface LogFilters {
@@ -55,6 +59,17 @@ export interface LogFilters {
   input?: string | undefined;
   type?: string | undefined;
   phase?: string | undefined;
+  /** Part of an input or output name as it was when the command was sent. */
+  search?: string | undefined;
+}
+
+/** Longest text searched in the names of the log. */
+export const LOG_SEARCH_MAX = 80;
+
+export function logSearch(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const text = value.trim().slice(0, LOG_SEARCH_MAX);
+  return text || undefined;
 }
 
 function dayStart(value: string | undefined, addDays = 0): Date | null {

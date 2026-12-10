@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import {
   AgentBanner,
   AgentSetupNotice,
+  AlertCard,
   BrandLogo,
   BrandMark,
   CommandButton,
@@ -127,6 +128,7 @@ const logEntries: LogEntry[] = [
   { id: "2", time: "10/12/2026, 20:39:52", user: "Otto Operatore", input: "Inviata Senato", command: "Avvia diretta", params: null, phase: "failed", error: "StreamHub did not answer", duration: "1,4 s" },
   { id: "3", time: "10/12/2026, 20:38:10", user: "Utente senza nome", input: "IN 5", command: "Latenza", params: "1.200 ms", phase: "expired", error: null, duration: null },
   { id: "4", time: "10/12/2026, 20:37:44", user: "Olga Owner", input: "Studio mobile", command: "Ferma diretta", params: null, phase: "running", error: null, duration: null },
+  { id: "5", time: "10/12/2026, 20:35:02", user: "Rita Regia", input: "Piazza Duomo", command: "Registra su StreamHub", params: null, phase: "failed", error: "Nessun esito dall'Agent", late: "Esito arrivato in ritardo: eseguito", duration: "1 min 12 s" },
 ];
 
 /** One catalog entry, rendered once in each theme. */
@@ -1102,6 +1104,43 @@ export function CatalogPage() {
           <div className="grid gap-4">
             <CommandLogList entries={logEntries} layout="table" />
             <CommandLogList entries={logEntries.slice(0, 2)} layout="cards" />
+          </div>
+        </Showcase>
+
+        <Showcase title="AlertCard" description={t("catalog.alert.desc")}>
+          <div className="grid gap-2">
+            <AlertCard
+              title={t("alert.event.lossHigh")}
+              subject="Piazza Duomo · StreamHub Milano"
+              detail={t("alert.detail.loss", { value: "6,2", seconds: "12" })}
+              openedAt="10/12, 20:41:07"
+              status="open"
+              onTake={() => {}}
+            />
+            <AlertCard
+              title={t("alert.event.liveDropped")}
+              subject="Inviata Senato · StreamHub Roma"
+              openedAt="10/12, 20:39:52"
+              status="open"
+              onTake={() => {}}
+              pending
+            />
+            <AlertCard
+              title={t("alert.event.commandNoResponse")}
+              subject="Studio mobile · StreamHub Milano"
+              detail={t("cmd.liveStop")}
+              openedAt="10/12, 20:31:10"
+              status="taken"
+              takenBy="Rita Regia"
+              takenAt="10/12, 20:31:48"
+            />
+            <AlertCard
+              title={t("alert.event.unitDisconnected")}
+              subject="IN 5 · StreamHub Milano"
+              openedAt="10/12, 20:12:00"
+              status="resolved"
+              resolvedAt="10/12, 20:14:30"
+            />
           </div>
         </Showcase>
 

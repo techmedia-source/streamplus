@@ -9,6 +9,9 @@ import { parseInputState } from "@/contracts/agent-contract";
 import { SIM_INPUT_COUNT } from "./simulator";
 import {
   applySimulatedTick,
+  deliverLateResult,
+  raiseSimulatedAlert,
+  startSimulatedCommand,
   assertSimulatorAllowed,
   removeSimulatedHub,
   reportSimulatedHubFault,
@@ -93,6 +96,47 @@ export const completeSimulatorCommand = createServerFn({ method: "POST" })
     return {
       settled: await settleSimulatedCommand(data.orgId, data.commandId, data.fault ?? null),
     };
+  });
+
+const commandRef = (data: unknown) =>
+  z.object({ orgId: z.uuid(), commandId: z.uuid() }).parse(data);
+
+/** The fake Agent takes a command in charge: it reads "in esecuzione" until it ends. */
+export const startSimulatorCommand = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(commandRef)
+  .handler(async ({ data, context }) => {
+    await assertSimulatorAllowed(context.supabase, data.orgId, getRequest());
+    return { started: await startSimulatedCommand(data.orgId, data.commandId) };
+  });
+
+/** The fake Agent reports, late, a command it had left without a result. */
+export const lateSimulatorCommand = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(commandRef)
+  .handler(async ({ data, context }) => {
+    await assertSimulatorAllowed(context.supabase, data.orgId, getRequest());
+    return { outcome: await deliverLateResult(data.orgId, data.commandId) };
+  });
+
+/** The fake Agent reports an alert event of the simulated StreamHub, or its end. */
+export const raiseSimulatorAlert = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z
+      .object({
+        orgId: z.uuid(),
+        event: z.enum(["live.dropped", "unit.disconnected", "loss.high", "agent.offline"]),
+        inputId: z.uuid().nullable(),
+        resolved: z.boolean(),
+        value: z.number().min(0).max(100).optional(),
+        durationS: z.number().min(0).max(86_400).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertSimulatorAllowed(context.supabase, data.orgId, getRequest());
+    return raiseSimulatedAlert(data.orgId, data);
   });
 
 const audioLevel = z.object({ peak: z.number().min(-50).max(0), decay: z.number().min(-50).max(0) });
