@@ -56,3 +56,8 @@ use the editor.
 - App database functions use `SET search_path = ''` with fully qualified names and no EXECUTE for `anon`/`public` (only `get_invitation` stays open to `anon`). Why: owner's security rule.
 - Input quality is computed by `inputQuality` in `src/lib/quality.ts` from residual stream loss and links lost since the live started (`state.links_at_start`); thresholds come from `org_quality_settings`, one row per organization created by trigger. Why: per-link loss/RTT only colour the single link.
 - `watch_sessions.expires_at` is always set by a database trigger; the app only renews on the interval in `src/lib/watch-sessions.ts`. Why: clients cannot extend a session.
+- StreamHub codes: `src/lib/streamhub.ts`; input stage, order, filters, Agent-silence and preview-age limits, grid key moves: pure helpers in `src/lib/inputs.ts`. Why: tested product rules shared by every input list.
+- Inputs, StreamHubs and Agents are read with `useLiveBoard` (`src/lib/live-data.ts`): one read, then Realtime INSERT/UPDATE patches the cache; no DELETE subscription. Why: lists never reload; DELETE events leak ids.
+- Previews: private `previews` bucket at `previewPath(orgId, inputId)`, read with the user's session and `preview_updated_at` as cache-buster; only the Agent and the simulator (`sim_assert_hub`, then `sim_touch_previews`) write. Why: owner's contract.
+- The right-hand panel is filled with `DetailPanel` (`src/components/shell`); `InputDetail` is the one input detail (panel and `/dirette/$inputId`), commands go in its `commands` slot. Why: one detail for phone and desktop.
+- Dirette filters and selection live in the URL search; grid size in localStorage. Why: a link reopens the same view.

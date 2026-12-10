@@ -1,13 +1,16 @@
 import { Link } from "@tanstack/react-router";
+import { useCallback, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 import { useI18n } from "@/i18n";
+import { cn } from "@/lib/utils";
 
+import { DetailPanelContext } from "./detail-panel";
 import { navItems } from "./nav-items";
 
 /**
  * App frame. Below 1024 px: top bar, content, bottom navigation. From 1024 px: sidebar on the
- * left, status bar on top, content in the centre and (from 1280 px) the detail panel on the right.
+ * left, status bar on top, content in the centre and, while a section fills it, a 400 px detail panel on the right.
  */
 export function AppShell({
   children,
@@ -18,8 +21,16 @@ export function AppShell({
   headerEnd?: ReactNode;
 }) {
   const { t } = useI18n();
+  const [container, setContainer] = useState<HTMLElement | null>(null);
+  const [users, setUsers] = useState(0);
+  const retain = useCallback(() => {
+    setUsers((count) => count + 1);
+    return () => setUsers((count) => count - 1);
+  }, []);
+  const slot = useMemo(() => ({ container, retain }), [container, retain]);
 
   return (
+    <DetailPanelContext.Provider value={slot}>
     <div className="flex min-h-dvh bg-bg text-text">
       <nav
         aria-label={t("nav.aria")}
@@ -48,12 +59,13 @@ export function AppShell({
         <div className="flex min-h-0 flex-1">
           <main className="min-w-0 flex-1 px-4 py-6 pb-28 lg:pb-6">{children}</main>
           <aside
+            ref={setContainer}
             aria-label={t("shell.detail")}
-            className="hidden w-96 shrink-0 border-l border-line bg-surface p-4 xl:block"
-          >
-            <p className="text-sm font-semibold">{t("shell.detail")}</p>
-            <p className="mt-1 text-sm text-text-muted">{t("shell.detail.empty")}</p>
-          </aside>
+            className={cn(
+              "sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-100 shrink-0 overflow-y-auto border-l border-line bg-surface p-4",
+              users > 0 && "lg:block",
+            )}
+          />
         </div>
       </div>
 
@@ -73,5 +85,6 @@ export function AppShell({
         ))}
       </nav>
     </div>
+    </DetailPanelContext.Provider>
   );
 }

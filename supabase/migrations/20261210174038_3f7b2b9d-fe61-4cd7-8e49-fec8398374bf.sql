@@ -1,0 +1,1 @@
+alter function public.can_read_preview(text) security invoker;

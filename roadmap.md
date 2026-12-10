@@ -9,10 +9,8 @@ Fatto: accesso (password, link via email, recupero password), organizzazioni, ru
 - [ ] Regola di conservazione per link_samples quando arriverà l'Agent vero (non richiesta finora).
 - [ ] Schermata per modificare le soglie di qualità (owner e admin): non richiesta finora, le soglie si tarano nel pilota.
 
-Schermata Dirette (in corso):
-- [ ] Miniature: bucket previews, preview_updated_at, regole di lettura, miniature finte dal simulatore ogni 5 s.
-- [ ] Regole e test: ordinamento, stato dell'ingresso, Agent oltre 15 s, miniatura oltre 15 s, tastiera.
-- [ ] Lettura in tempo reale di ingressi e agent.
-- [ ] Lista, multiviewer 2x2/3x3/4x4, filtri, banner Agent, dettaglio (pannello 400 px e pagina telefono).
-- [ ] Catalogo, prova su telefono e desktop.
-- [ ] Sessioni di visione (watch_sessions) all'apertura del dettaglio: da collegare con i comandi (prompt 4).
+Schermata Dirette fatta: lista ordinata, multiviewer 2x2/3x3/4x4, filtri nell'indirizzo, banner Agent oltre 15 s, schede grigie oltre 10 s, aggiornamento in tempo reale, dettaglio unico (pannello 400 px da 1024 px, pagina su telefono) con area comandi vuota, miniature dal bucket privato previews, miniature finte dal simulatore ogni 5 s, catalogo aggiornato.
+
+- [ ] Prova della schermata Dirette con l'account vero e il Simulatore aperto: da qui non si possono aprire sessioni sul Supabase dell'utente.
+- [ ] Comandi nel dettaglio dell'ingresso e sessioni di visione (watch_sessions) all'apertura del dettaglio: prompt 4.
+- [ ] Specifica dell'Agent: aggiornare updated_at di ogni ingresso a ogni ciclo, scrivere la miniatura e preview_updated_at, e definire la forma di inputs.state (bitrate, latenza, link) che il dettaglio legge.

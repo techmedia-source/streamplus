@@ -25,19 +25,24 @@ import type { Database } from "@/integrations/supabase/types";
 import { useI18n, type MessageKey } from "@/i18n";
 import { errorKey } from "@/lib/errors";
 import { formatBitrate, formatClock } from "@/lib/format";
+import { inputName, inputSlot, inputStage } from "@/lib/inputs";
+import { renderFakePreview } from "@/lib/simulator-preview";
 import {
   canUseSimulator,
   CHANNEL,
   CONNECTION,
   RECORDER,
   SIM_COMMAND_DELAY_MS,
+  SIM_PREVIEW_MS,
   SIM_TICK_MS,
+  wantsPreview,
   type SimState,
 } from "@/lib/simulator";
 import {
   completeSimulatorCommand,
   removeSimulator,
   startSimulator,
+  storeSimulatorPreviews,
   tickSimulator,
 } from "@/lib/simulator.functions";
 
@@ -312,7 +317,43 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
   }, [complete, orgId, hubId, queryClient]);
 
   const inputs = state.data?.inputs ?? [];
-  const inputName = (id: string | null) =>
+
+  // A fake preview image every 5 seconds for the inputs that are connected or on air.
+  const storePreviews = useServerFn(storeSimulatorPreviews);
+  const latestInputs = useRef(inputs);
+  latestInputs.current = inputs;
+  useEffect(() => {
+    let busy = false;
+    const run = async () => {
+      if (busy) return;
+      const previews = latestInputs.current.filter(wantsPreview).map((input) => ({
+        inputId: input.id,
+        jpeg: renderFakePreview(
+          inputName(input),
+          inputSlot(input.hub_index),
+          inputStage(input) === "live",
+          Date.now(),
+        ),
+      }));
+      if (previews.length === 0) return;
+      busy = true;
+      try {
+        await storePreviews({ data: { orgId, previews } });
+      } catch {
+        // The next round tries again; the refresh error above already tells when the server is away.
+      } finally {
+        busy = false;
+      }
+    };
+    const first = window.setTimeout(() => void run(), 1500);
+    const id = window.setInterval(() => void run(), SIM_PREVIEW_MS);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(id);
+    };
+  }, [storePreviews, orgId]);
+
+  const sourceName = (id: string | null) =>
     inputs.find((input) => input.id === id)?.display_name ?? t("sim.none");
   const target = inputs.find((input) => input.connection_status === CONNECTION.connected);
   const testType = target?.recorder_status === RECORDER.running ? "record.stop" : "record.start";
@@ -408,7 +449,7 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
               className="grid grid-cols-1 gap-0.5 rounded-button border border-line bg-bg px-3 py-2"
             >
               <span className="text-sm font-semibold">{output.name}</span>
-              <span className="truncate text-xs text-text-muted">{inputName(output.input_id)}</span>
+              <span className="truncate text-xs text-text-muted">{sourceName(output.input_id)}</span>
             </li>
           ))}
         </ul>
@@ -446,7 +487,7 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
                   {t(view.label)}
                 </span>
                 <span className="col-span-2 flex flex-wrap gap-x-3 text-xs tabular-nums text-text-muted">
-                  <span className="truncate">{inputName(command.input_id)}</span>
+                  <span className="truncate">{sourceName(command.input_id)}</span>
                   <span>{formatClock(new Date(command.created_at).getTime(), localeTag)}</span>
                 </span>
               </li>

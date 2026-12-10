@@ -8,6 +8,7 @@ import {
   type QualityThresholds,
 } from "./quality";
 import type { OrgRole } from "./roles";
+import { CHANNEL, CONNECTION, RECORDER } from "./streamhub";
 
 /** The simulator refreshes the fake StreamHub this often. */
 export const SIM_TICK_MS = 2_000;
@@ -20,15 +21,10 @@ export const SIM_SAMPLE_RETENTION_MS = 10 * 60_000;
 /** Size of one transport packet of the fake stream, used to turn bitrate into packet counters. */
 export const SIM_PACKET_BYTES = 1316;
 
-/** StreamHub codes, as documented by its API. */
-export const CHANNEL = { free: 0, idle: 1, running: 2, error: 3 } as const;
-export const CONNECTION = {
-  disconnected: 0,
-  connected: 1,
-  connecting: 2,
-  disconnecting: 3,
-} as const;
-export const RECORDER = { disabled: 0, off: 1, on: 2, error: 3, running: 4 } as const;
+/** Each fake preview image is replaced this often, for inputs that are connected or on air. */
+export const SIM_PREVIEW_MS = 5_000;
+
+export { CHANNEL, CONNECTION, RECORDER };
 
 export interface SimulatorAccessInput {
   isDev: boolean;
@@ -408,4 +404,9 @@ export function commandEffect(
 /** A queued command is due once it has waited the simulator's delay. */
 export function isCommandDue(createdAt: number, now: number): boolean {
   return now - createdAt >= SIM_COMMAND_DELAY_MS;
+}
+
+/** The fake StreamHub sends a preview image only for inputs that are connected or on air. */
+export function wantsPreview(input: { connection_status: number }): boolean {
+  return input.connection_status === CONNECTION.connected;
 }

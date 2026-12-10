@@ -190,6 +190,7 @@ export type Database = {
           message: string | null
           mission_id: string | null
           org_id: string
+          preview_updated_at: string | null
           product: string | null
           quality: Database["public"]["Enums"]["input_quality"] | null
           recorder_status: number
@@ -213,6 +214,7 @@ export type Database = {
           message?: string | null
           mission_id?: string | null
           org_id: string
+          preview_updated_at?: string | null
           product?: string | null
           quality?: Database["public"]["Enums"]["input_quality"] | null
           recorder_status?: number
@@ -235,6 +237,7 @@ export type Database = {
           message?: string | null
           mission_id?: string | null
           org_id?: string
+          preview_updated_at?: string | null
           product?: string | null
           quality?: Database["public"]["Enums"]["input_quality"] | null
           recorder_status?: number
@@ -662,6 +665,7 @@ export type Database = {
       }
       can_direct_org: { Args: { _org: string }; Returns: boolean }
       can_manage_org: { Args: { _org: string }; Returns: boolean }
+      can_read_preview: { Args: { _name: string }; Returns: boolean }
       can_reset_member_mfa: {
         Args: { _org: string; _user: string }
         Returns: boolean
@@ -713,6 +717,10 @@ export type Database = {
         Returns: string
       }
       sim_remove_hub: { Args: { _hub: string }; Returns: boolean }
+      sim_touch_previews: {
+        Args: { _hub: string; _inputs: string[] }
+        Returns: number
+      }
     }
     Enums: {
       command_status:

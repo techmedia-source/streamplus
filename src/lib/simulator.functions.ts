@@ -9,6 +9,7 @@ import {
   completeSimulatedCommand,
   removeSimulatedHub,
   startSimulatedHub,
+  storeSimulatedPreviews,
   tickSimulatedHub,
 } from "./simulator.server";
 
@@ -48,4 +49,20 @@ export const removeSimulator = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertSimulatorAllowed(context.supabase, data.orgId, getRequest());
     return { removed: await removeSimulatedHub(data.orgId) };
+  });
+
+/** Stores the fake preview images the simulator page draws every 5 seconds. */
+export const storeSimulatorPreviews = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z
+      .object({
+        orgId: z.uuid(),
+        previews: z.array(z.object({ inputId: z.uuid(), jpeg: z.string().max(280_000) })).max(16),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await assertSimulatorAllowed(context.supabase, data.orgId, getRequest());
+    return { stored: await storeSimulatedPreviews(data.orgId, data.previews) };
   });

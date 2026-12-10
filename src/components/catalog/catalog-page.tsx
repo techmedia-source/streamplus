@@ -3,15 +3,22 @@ import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 
 import {
+  AgentBanner,
   CommandToast,
   ConfirmSheet,
   ConfirmSheetBody,
   FreshnessIndicator,
   HoldToConfirmButton,
   InputCard,
+  InputDetail,
+  InputPreview,
+  InputStageBadge,
+  InputTile,
   LocaleToggle,
   MasterStatusBar,
   OnAirPill,
+  QualityLight,
+  RecordingMark,
   showCommandToast,
   SignalBars,
   StatusBadge,
@@ -23,6 +30,8 @@ import {
 } from "@/components/streamplus";
 import { useI18n } from "@/i18n";
 import { useNow } from "@/lib/freshness";
+import { STAGE_ORDER } from "@/lib/inputs";
+import { DEFAULT_QUALITY_THRESHOLDS } from "@/lib/quality";
 import { cn } from "@/lib/utils";
 
 const colorTokens = [
@@ -418,6 +427,102 @@ function InputCards({ base }: { base: number }) {
   );
 }
 
+const demoTelemetry = {
+  video: "1080i50",
+  bitrateKbps: 6400,
+  latencyMs: 1500,
+  batteryPct: 82,
+  activeLinks: 3,
+  linksAtStart: 4,
+  residualLossPct: 0.12,
+  links: [
+    { name: "5G-1", rx_kbps: 2600, rtt_ms: 48, loss_pct: 0.2 },
+    { name: "5G-2", rx_kbps: 2100, rtt_ms: 210, loss_pct: 1.8 },
+    { name: "LTE-1", rx_kbps: 1700, rtt_ms: 520, loss_pct: 6.4 },
+    { name: "Wi-Fi", rx_kbps: 0, rtt_ms: 0, loss_pct: 0 },
+  ],
+};
+
+function TileDemo({ base }: { base: number }) {
+  const [selected, setSelected] = useState("IN 1");
+  const pick = (slot: string) => () => setSelected(slot);
+  return (
+    <div className="grid gap-6">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <InputTile
+          layout="row"
+          name="Roma · Montecitorio"
+          slot="IN 1"
+          stage="live"
+          quality="good"
+          recording="on"
+          previewSrc={null}
+          mine
+          updatedAt={base - 2000}
+          now={base}
+          selected={selected === "IN 1"}
+          onSelect={pick("IN 1")}
+        />
+        <InputTile
+          layout="row"
+          name="Palermo · Porto"
+          slot="IN 6"
+          stage="live"
+          quality="bad"
+          recording="error"
+          previewSrc={null}
+          updatedAt={base - 47_000}
+          now={base}
+          selected={selected === "IN 6"}
+          onSelect={pick("IN 6")}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <InputTile
+          name="Milano · Piazza Affari"
+          slot="IN 2"
+          stage="live"
+          quality="warn"
+          recording="off"
+          previewSrc={null}
+          updatedAt={base - 1000}
+          now={base}
+        />
+        <InputTile
+          name="Torino · Porta Nuova"
+          slot="IN 4"
+          stage="connected"
+          quality="good"
+          recording="off"
+          previewSrc={null}
+          updatedAt={base - 3000}
+          now={base}
+        />
+        <InputTile
+          name="Bologna · Piazza Maggiore"
+          slot="IN 5"
+          stage="connecting"
+          quality={null}
+          recording="off"
+          previewSrc={null}
+          updatedAt={base - 1000}
+          now={base}
+        />
+        <InputTile
+          name="Firenze · Duomo"
+          slot="IN 8"
+          stage="free"
+          quality={null}
+          recording="off"
+          previewSrc={null}
+          updatedAt={base - 4000}
+          now={base}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function CatalogPage() {
   const { t } = useI18n();
   // Fake data is anchored to the moment the catalog opens, in the browser.
@@ -567,6 +672,100 @@ export function CatalogPage() {
 
         <Showcase title="InputCard" description={t("catalog.input.desc")}>
           <InputCards base={base} />
+        </Showcase>
+
+        <Showcase title="InputStageBadge" description={t("catalog.stage.desc")}>
+          <div className="grid gap-3">
+            <div className="flex flex-wrap gap-2">
+              {STAGE_ORDER.map((stage) => (
+                <InputStageBadge key={stage} stage={stage} />
+              ))}
+              <InputStageBadge stage="connecting" leaving />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {STAGE_ORDER.map((stage) => (
+                <InputStageBadge key={stage} stage={stage} stale />
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-4">
+              <RecordingMark state="on" />
+              <RecordingMark state="error" />
+              <RecordingMark state="on" stale />
+            </div>
+          </div>
+        </Showcase>
+
+        <Showcase title="QualityLight" description={t("catalog.quality.desc")}>
+          <div className="flex flex-wrap gap-x-6 gap-y-3">
+            <QualityLight quality="good" />
+            <QualityLight quality="warn" />
+            <QualityLight quality="bad" />
+            <QualityLight quality={null} />
+            <QualityLight quality="good" stale />
+          </div>
+        </Showcase>
+
+        <Showcase title="InputPreview" description={t("catalog.preview.desc")}>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {STAGE_ORDER.map((stage) => (
+              <InputPreview key={stage} src={null} name="Demo" stage={stage} />
+            ))}
+          </div>
+        </Showcase>
+
+        <Showcase title="InputTile" description={t("catalog.tile.desc")}>
+          <TileDemo base={base} />
+        </Showcase>
+
+        <Showcase title="AgentBanner" description={t("catalog.agentBanner.desc")}>
+          <AgentBanner
+            agents={[
+              { hubName: "StreamHub Roma", lastSeenAt: base - 42_000 },
+              { hubName: "StreamHub Milano", lastSeenAt: null },
+            ]}
+          />
+        </Showcase>
+
+        <Showcase title="InputDetail" description={t("catalog.detail.desc")}>
+          <div className="grid gap-6">
+            <InputDetail
+              className="max-w-100 rounded-card border border-line bg-surface p-4"
+              name="Roma · Montecitorio"
+              slot="IN 1"
+              hubName="StreamHub Roma"
+              stage="live"
+              quality="warn"
+              recording="on"
+              previewSrc={null}
+              telemetry={demoTelemetry}
+              thresholds={DEFAULT_QUALITY_THRESHOLDS}
+              product="PRO460"
+              firmware="3.9.1"
+              uid="SIM-01"
+              missionId="M-204"
+              lat={41.9009}
+              lon={12.4788}
+              updatedAt={base - 2000}
+              now={base}
+              onClose={() => {}}
+            />
+            <InputDetail
+              className="max-w-100 rounded-card border border-line bg-surface p-4"
+              name="Palermo · Porto"
+              slot="IN 6"
+              hubName="StreamHub Roma"
+              stage="live"
+              quality="bad"
+              recording="error"
+              previewSrc={null}
+              message="Video signal lost"
+              telemetry={demoTelemetry}
+              thresholds={DEFAULT_QUALITY_THRESHOLDS}
+              product="AIR320"
+              updatedAt={base - 47_000}
+              now={base}
+            />
+          </div>
         </Showcase>
 
         <Showcase title="SignalBars" description={t("catalog.signal.desc")}>

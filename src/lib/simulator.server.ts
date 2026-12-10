@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 
 import { isPreviewHost } from "./environment";
+import { PREVIEW_BUCKET, previewPath } from "./inputs";
 import { thresholdsFrom } from "./quality";
 import {
   commandEffect,
@@ -12,6 +13,7 @@ import {
   SIM_COMMAND_DELAY_MS,
   SIM_SAMPLE_RETENTION_MS,
   stepInput,
+  wantsPreview,
   type SimInput,
   type SimState,
 } from "./simulator";
@@ -70,6 +72,13 @@ export async function removeSimulatedHub(orgId: string): Promise<boolean> {
   const db = await admin();
   const hubId = await findHub(db, orgId);
   if (!hubId) return false;
+  // The fake preview images go with the fake StreamHub.
+  const inputs = await db.from("inputs").select("id").eq("streamhub_id", hubId);
+  if (inputs.data && inputs.data.length > 0) {
+    await db.storage
+      .from(PREVIEW_BUCKET)
+      .remove(inputs.data.map((input) => previewPath(orgId, input.id)));
+  }
   const { error } = await db.rpc("sim_remove_hub", { _hub: hubId });
   if (error) throw new Error(error.message);
   return true;
@@ -182,4 +191,68 @@ export async function tickSimulatedHub(orgId: string) {
   if (applied.error) throw new Error(applied.error.message);
 
   return { running: true as const, inputs: applied.data, commands };
+}
+
+/** Largest fake preview accepted, in bytes. */
+const MAX_PREVIEW_BYTES = 200_000;
+
+function decodeJpeg(base64: string): Uint8Array | null {
+  let binary: string;
+  try {
+    binary = atob(base64);
+  } catch {
+    return null;
+  }
+  if (binary.length < 4 || binary.length > MAX_PREVIEW_BYTES) return null;
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  // A JPEG starts with FF D8.
+  return bytes[0] === 0xff && bytes[1] === 0xd8 ? bytes : null;
+}
+
+/**
+ * Stores fake preview images. The database first confirms the StreamHub is simulated; files are
+ * written only for its inputs that are connected, and only then `sim_touch_previews` (which
+ * refuses real StreamHubs again) records the time the app uses to show them.
+ */
+export async function storeSimulatedPreviews(
+  orgId: string,
+  previews: { inputId: string; jpeg: string }[],
+): Promise<number> {
+  const db = await admin();
+  const hubId = await findHub(db, orgId);
+  if (!hubId || previews.length === 0) return 0;
+
+  const asserted = await db.rpc("sim_assert_hub", { _hub: hubId });
+  if (asserted.error) throw new Error(asserted.error.message);
+
+  const inputs = await db
+    .from("inputs")
+    .select("id, connection_status")
+    .eq("streamhub_id", hubId)
+    .in(
+      "id",
+      previews.map((preview) => preview.inputId),
+    );
+  if (inputs.error) throw new Error(inputs.error.message);
+  const allowed = new Set(inputs.data.filter(wantsPreview).map((input) => input.id));
+
+  const stored: string[] = [];
+  for (const preview of previews) {
+    if (!allowed.has(preview.inputId)) continue;
+    const bytes = decodeJpeg(preview.jpeg);
+    if (!bytes) continue;
+    const { error } = await db.storage
+      .from(PREVIEW_BUCKET)
+      .upload(previewPath(orgId, preview.inputId), bytes, {
+        contentType: "image/jpeg",
+        upsert: true,
+        cacheControl: "0",
+      });
+    if (!error) stored.push(preview.inputId);
+  }
+  if (stored.length === 0) return 0;
+
+  const touched = await db.rpc("sim_touch_previews", { _hub: hubId, _inputs: stored });
+  if (touched.error) throw new Error(touched.error.message);
+  return touched.data;
 }
