@@ -42,3 +42,11 @@ use the editor.
 - The backend is the user's own Supabase project (EU), never Lovable Cloud: do not call the Cloud enable tool. Why: explicit owner decision.
 - Every app section lives under `src/routes/_authenticated/` and is framed by `AppShell` (`src/components/shell`); the section list is `navItems`, shared by bottom navigation and sidebar. Why: one frame and one gate for the whole app.
 - PWA is manifest-only (`public/manifest.webmanifest`); no service worker until offline support is built with the PWA skill. Why: service workers break previews.
+- Access rules (who sees, invites, changes or removes whom) are enforced in the database: triggers on `memberships` plus SECURITY DEFINER functions. `src/lib/roles.ts` mirrors them only to hide controls. Why: the interface is never the real check.
+- Clients never insert `memberships`, `organizations` or `invitations`: rows come from `create_organization`, `accept_invitation`, `create_invitation`. Why: one audited path per rule.
+- Policies of every org-scoped table use `has_org_access(org_id)` for reads and `can_manage_org(org_id)` for owner/admin writes. Why: both require the authenticator code (aal2) from owner and admin.
+- The sign-in gate is `src/routes/_authenticated.tsx` (`ssr: false`) with `resolveGate`; account screens live in `src/components/account`, outside the catalog. Why: one gate, and they are forms, not broadcast components.
+- `SessionProvider` (`src/lib/session.tsx`) holds the only `onAuthStateChange` listener; sign out with `useSignOut`. Why: a second listener thrashes router and cache.
+- Server functions that need the user take `requireSupabaseAuth`; the bearer comes from `src/lib/supabase-auth-attacher.ts`, registered in `src/start.ts`. Why: this project has no generated attacher.
+- Database rules are checked with a `DO` block that ends in `RAISE` (always rolled back), using the deferrable `profiles` foreign key; never create accounts to test. Why: the database is the owner's own.
+- The authenticator QR code sits on literal white: the only colour outside the tokens. Why: scanners need it in both themes.

@@ -9,7 +9,14 @@ import { navItems } from "./nav-items";
  * App frame. Below 1024 px: top bar, content, bottom navigation. From 1024 px: sidebar on the
  * left, status bar on top, content in the centre and (from 1280 px) the detail panel on the right.
  */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  headerEnd,
+}: {
+  children: ReactNode;
+  /** Shown at the end of the top bar: the organization in use. */
+  headerEnd?: ReactNode;
+}) {
   const { t } = useI18n();
 
   return (
@@ -35,6 +42,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-30 flex min-h-14 items-center gap-3 border-b border-line bg-surface px-4 pt-[env(safe-area-inset-top)]">
           <p className="text-base font-semibold lg:hidden">StreamPlus</p>
           <p className="hidden text-sm text-text-muted lg:block">{t("app.tagline")}</p>
+          {headerEnd ? <div className="ml-auto flex min-w-0 items-center">{headerEnd}</div> : null}
         </header>
 
         <div className="flex min-h-0 flex-1">

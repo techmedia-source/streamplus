@@ -1,6 +1,8 @@
 import { isPreviewHost } from "./environment";
 
-export type OrgRole = "owner" | "admin" | "regia" | "operatore" | "viewer";
+import type { OrgRole } from "./roles";
+
+export type { OrgRole };
 
 export interface CatalogAccessInput {
   isDev: boolean;

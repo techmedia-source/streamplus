@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { I18nProvider, useI18n } from "@/i18n";
+import { SessionProvider } from "@/lib/session";
 import { ThemeProvider, themeInitScript } from "@/lib/theme";
 
 import appCss from "../styles.css?url";
@@ -139,7 +140,9 @@ function RootComponent() {
       <ThemeProvider>
         <I18nProvider>
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <Outlet />
+          <SessionProvider>
+            <Outlet />
+          </SessionProvider>
           <Toaster position="top-center" />
         </I18nProvider>
       </ThemeProvider>

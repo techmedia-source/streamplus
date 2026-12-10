@@ -1,0 +1,43 @@
+import type { ReactNode } from "react";
+
+import { LocaleToggle, ThemeToggle } from "@/components/streamplus";
+import { useI18n } from "@/i18n";
+
+/** Centred frame for the screens shown before the app: sign-in, invitation, first steps. */
+export function AuthFrame({
+  title,
+  description,
+  children,
+  footer,
+}: {
+  title: string;
+  description?: string | undefined;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="flex min-h-dvh flex-col bg-bg text-text">
+      <header className="flex min-h-14 items-center justify-between gap-3 px-4 pt-[env(safe-area-inset-top)]">
+        <p className="text-base font-semibold">StreamPlus</p>
+        <div className="flex gap-2">
+          <ThemeToggle />
+          <LocaleToggle />
+        </div>
+      </header>
+      <main className="flex flex-1 items-start justify-center px-4 py-8 sm:items-center">
+        <div className="grid w-full max-w-md grid-cols-1 gap-6">
+          <div className="grid gap-1">
+            <p className="text-sm text-text-muted">{t("app.tagline")}</p>
+            <h1 className="text-xl font-semibold">{title}</h1>
+            {description ? <p className="text-sm text-text-muted">{description}</p> : null}
+          </div>
+          <div className="grid grid-cols-1 gap-4 rounded-card border border-line bg-surface p-4">
+            {children}
+          </div>
+          {footer ? <div className="grid gap-2 text-sm text-text-muted">{footer}</div> : null}
+        </div>
+      </main>
+    </div>
+  );
+}

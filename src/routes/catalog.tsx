@@ -4,9 +4,11 @@ import { CatalogPage } from "@/components/catalog/catalog-page";
 import { useI18n } from "@/i18n";
 import { getCatalogAccess } from "@/lib/catalog-access.functions";
 
-// Development tool: reachable in development environments and, once sign-in exists, by
+// Development tool: reachable in development environments and by signed-in owners and
 // admins. Everyone else gets the standard not-found page.
 export const Route = createFileRoute("/catalog")({
+  // Rendered in the browser so the access check carries the signed-in user's session.
+  ssr: false,
   beforeLoad: async () => {
     const { allowed } = await getCatalogAccess();
     if (!allowed) throw notFound();

@@ -1,0 +1,40 @@
+import type { MessageKey } from "@/i18n";
+
+const KNOWN: Record<string, MessageKey> = {
+  // Database rules
+  last_owner: "err.lastOwner",
+  cannot_change_own_role: "err.ownRole",
+  admin_cannot_touch_owner: "err.adminOwner",
+  role_not_allowed: "err.roleNotAllowed",
+  forbidden: "err.forbidden",
+  invalid_email: "err.invalidEmail",
+  invalid_name: "err.invalidName",
+  already_member: "err.alreadyMember",
+  invite_not_found: "invite.status.not_found",
+  invite_revoked: "invite.status.revoked",
+  invite_used: "invite.status.used",
+  invite_expired: "invite.status.expired",
+  invite_email_mismatch: "err.inviteEmail",
+  email_not_confirmed: "err.emailNotConfirmed",
+  // Sign-in service codes
+  invalid_credentials: "err.invalidCredentials",
+  weak_password: "err.weakPassword",
+  same_password: "err.samePassword",
+  over_email_send_rate_limit: "err.rateLimit",
+  over_request_rate_limit: "err.rateLimit",
+  mfa_verification_failed: "err.wrongCode",
+  mfa_challenge_expired: "err.wrongCode",
+  mfa_factor_name_conflict: "err.factorName",
+  insufficient_aal: "err.codeRequired",
+  otp_expired: "err.linkExpired",
+};
+
+/** Turns a failure from the database or the sign-in service into a translated message key. */
+export function errorKey(error: unknown): MessageKey {
+  if (error && typeof error === "object") {
+    const { code, message } = error as { code?: unknown; message?: unknown };
+    if (typeof code === "string" && KNOWN[code]) return KNOWN[code];
+    if (typeof message === "string" && KNOWN[message]) return KNOWN[message];
+  }
+  return "err.generic";
+}

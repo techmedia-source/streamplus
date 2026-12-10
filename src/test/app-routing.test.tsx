@@ -23,4 +23,23 @@ describe("App routing", () => {
       expect(router.matchRoutes(path).at(-1)?.routeId).toBe(`/_authenticated${path}`);
     },
   );
+
+  it.each([
+    ["/altro/sicurezza", "/_authenticated/altro_/sicurezza"],
+    ["/altro/organizzazione", "/_authenticated/altro_/organizzazione"],
+  ])("keeps %s behind the sign-in gate", (path, routeId) => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+    expect(router.matchRoutes(path).at(-1)?.routeId).toBe(routeId);
+  });
+
+  it.each([
+    ["/auth", "/auth"],
+    ["/reset-password", "/reset-password"],
+    ["/invite/abc", "/invite/$token"],
+  ])("keeps %s reachable before signing in", (path, routeId) => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+    expect(router.matchRoutes(path).at(-1)?.routeId).toBe(routeId);
+  });
 });
