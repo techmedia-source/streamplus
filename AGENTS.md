@@ -39,3 +39,6 @@ use the editor.
 - Thresholds and timings (stale age, hold duration, VU thresholds, peak hold) are exported constants with pure helpers in `src/lib`, covered by tests. Why: these are product rules, not styling.
 - Components that show time take an optional fixed `now`; clock-dependent UI renders client-side (`ClientOnly`). Why: avoids hydration mismatches.
 - `/catalog` access is decided by `canViewCatalog` in `src/lib/catalog-access.ts`, called from a server function. Why: one gate for dev environments and admins.
+- The backend is the user's own Supabase project (EU), never Lovable Cloud: do not call the Cloud enable tool. Why: explicit owner decision.
+- Every app section lives under `src/routes/_authenticated/` and is framed by `AppShell` (`src/components/shell`); the section list is `navItems`, shared by bottom navigation and sidebar. Why: one frame and one gate for the whole app.
+- PWA is manifest-only (`public/manifest.webmanifest`); no service worker until offline support is built with the PWA skill. Why: service workers break previews.

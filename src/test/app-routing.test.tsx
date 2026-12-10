@@ -14,4 +14,13 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it.each(["/dirette", "/regia", "/mappa", "/allarmi", "/altro"])(
+    "has a page for the %s section",
+    (path) => {
+      const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+      expect(router.matchRoutes(path).at(-1)?.routeId).toBe(`/_authenticated${path}`);
+    },
+  );
 });

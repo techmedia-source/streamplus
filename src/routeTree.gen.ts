@@ -10,11 +10,21 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as CatalogRouteImport } from './routes/catalog'
+import { Route as AuthenticatedAllarmiRouteImport } from './routes/_authenticated/allarmi'
+import { Route as AuthenticatedAltroRouteImport } from './routes/_authenticated/altro'
+import { Route as AuthenticatedDiretteRouteImport } from './routes/_authenticated/dirette'
+import { Route as AuthenticatedMappaRouteImport } from './routes/_authenticated/mappa'
+import { Route as AuthenticatedRegiaRouteImport } from './routes/_authenticated/regia'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CatalogRoute = CatalogRouteImport.update({
@@ -22,30 +32,83 @@ const CatalogRoute = CatalogRouteImport.update({
   path: '/catalog',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAllarmiRoute = AuthenticatedAllarmiRouteImport.update({
+  id: '/allarmi',
+  path: '/allarmi',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedAltroRoute = AuthenticatedAltroRouteImport.update({
+  id: '/altro',
+  path: '/altro',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedDiretteRoute = AuthenticatedDiretteRouteImport.update({
+  id: '/dirette',
+  path: '/dirette',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedMappaRoute = AuthenticatedMappaRouteImport.update({
+  id: '/mappa',
+  path: '/mappa',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedRegiaRoute = AuthenticatedRegiaRouteImport.update({
+  id: '/regia',
+  path: '/regia',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/catalog': typeof CatalogRoute
+  '/allarmi': typeof AuthenticatedAllarmiRoute
+  '/altro': typeof AuthenticatedAltroRoute
+  '/dirette': typeof AuthenticatedDiretteRoute
+  '/mappa': typeof AuthenticatedMappaRoute
+  '/regia': typeof AuthenticatedRegiaRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/catalog': typeof CatalogRoute
+  '/allarmi': typeof AuthenticatedAllarmiRoute
+  '/altro': typeof AuthenticatedAltroRoute
+  '/dirette': typeof AuthenticatedDiretteRoute
+  '/mappa': typeof AuthenticatedMappaRoute
+  '/regia': typeof AuthenticatedRegiaRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/catalog': typeof CatalogRoute
+  '/_authenticated/allarmi': typeof AuthenticatedAllarmiRoute
+  '/_authenticated/altro': typeof AuthenticatedAltroRoute
+  '/_authenticated/dirette': typeof AuthenticatedDiretteRoute
+  '/_authenticated/mappa': typeof AuthenticatedMappaRoute
+  '/_authenticated/regia': typeof AuthenticatedRegiaRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/catalog'
+  fullPaths:
+    '/' | '/catalog' | '/allarmi' | '/altro' | '/dirette' | '/mappa' | '/regia'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/catalog'
-  id: '__root__' | '/' | '/catalog'
+  to:
+    '/' | '/catalog' | '/allarmi' | '/altro' | '/dirette' | '/mappa' | '/regia'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authenticated'
+    | '/catalog'
+    | '/_authenticated/allarmi'
+    | '/_authenticated/altro'
+    | '/_authenticated/dirette'
+    | '/_authenticated/mappa'
+    | '/_authenticated/regia'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   CatalogRoute: typeof CatalogRoute
 }
 
@@ -58,6 +121,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/catalog': {
       id: '/catalog'
       path: '/catalog'
@@ -65,11 +135,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CatalogRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/allarmi': {
+      id: '/_authenticated/allarmi'
+      path: '/allarmi'
+      fullPath: '/allarmi'
+      preLoaderRoute: typeof AuthenticatedAllarmiRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/altro': {
+      id: '/_authenticated/altro'
+      path: '/altro'
+      fullPath: '/altro'
+      preLoaderRoute: typeof AuthenticatedAltroRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/dirette': {
+      id: '/_authenticated/dirette'
+      path: '/dirette'
+      fullPath: '/dirette'
+      preLoaderRoute: typeof AuthenticatedDiretteRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/mappa': {
+      id: '/_authenticated/mappa'
+      path: '/mappa'
+      fullPath: '/mappa'
+      preLoaderRoute: typeof AuthenticatedMappaRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/regia': {
+      id: '/_authenticated/regia'
+      path: '/regia'
+      fullPath: '/regia'
+      preLoaderRoute: typeof AuthenticatedRegiaRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
+interface AuthenticatedRouteChildren {
+  AuthenticatedAllarmiRoute: typeof AuthenticatedAllarmiRoute
+  AuthenticatedAltroRoute: typeof AuthenticatedAltroRoute
+  AuthenticatedDiretteRoute: typeof AuthenticatedDiretteRoute
+  AuthenticatedMappaRoute: typeof AuthenticatedMappaRoute
+  AuthenticatedRegiaRoute: typeof AuthenticatedRegiaRoute
+}
+
+const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedAllarmiRoute: AuthenticatedAllarmiRoute,
+  AuthenticatedAltroRoute: AuthenticatedAltroRoute,
+  AuthenticatedDiretteRoute: AuthenticatedDiretteRoute,
+  AuthenticatedMappaRoute: AuthenticatedMappaRoute,
+  AuthenticatedRegiaRoute: AuthenticatedRegiaRoute,
+}
+
+const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
+  AuthenticatedRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRoute: AuthenticatedRouteWithChildren,
   CatalogRoute: CatalogRoute,
 }
 export const routeTree = rootRouteImport

@@ -130,6 +130,17 @@ export const it = {
   "catalog.demo.hub": "StreamHub Milano",
   "catalog.demo.lowBitrate": "Bitrate sotto la soglia",
   "catalog.demo.decodeError": "Decodifica interrotta",
+  "nav.aria": "Sezioni",
+  "nav.live": "Dirette",
+  "nav.control": "Regia",
+  "nav.map": "Mappa",
+  "nav.alarms": "Allarmi",
+  "nav.more": "Altro",
+  "section.empty": "Questa sezione è in preparazione.",
+  "shell.detail": "Dettaglio",
+  "shell.detail.empty": "Qui comparirà il dettaglio dell'elemento selezionato.",
+  "more.appearance": "Aspetto e lingua",
+  "more.tools": "Strumenti",
 } as const;
 
 export type MessageKey = keyof typeof it;
