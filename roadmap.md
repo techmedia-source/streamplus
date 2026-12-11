@@ -121,3 +121,7 @@ Fatto (via libera dell'11/12/2026): agents.dry_run e agents.started_at, agent_he
 
 - [x] Mappa: 205 test app e 80 aperture per ruolo superati, nessuna lettura rifiutata; posizioni filtrate con sessioni vere, ingresso scollegato e dato vecchio nell’elenco; tocco indicatore e dettaglio desktop, foglio e dettaglio telefono verificati. Account e organizzazioni temporanei cancellati.
 - [ ] Non verificato: sfondo geografico completo di Stadia Maps nel browser e domini autorizzati; apparato vero e perdita GPS. Nessuna modifica all’Agent.
+
+## Correzioni e regole di allarme (prompt 10, 11/12/2026)
+- [x] Test delle scritture per ruolo (e2e/writes_by_role.py): 38 azioni × 5 ruoli, 190 tentativi, nessuna differenza dall'atteso; account e organizzazione di prova cancellati. Tabella mandata all'utente.
+- [ ] In attesa del via libera dell'utente sull'elenco di funzioni e colonne: rifiuto agent_offline, rimozione dello StreamHub simulato di TechMedia, regole di allarme configurabili, nuova regola "StreamHub non raggiungibile".
