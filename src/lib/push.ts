@@ -44,3 +44,14 @@ export function applicationServerKey(base64url: string): Uint8Array<ArrayBuffer>
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
   return bytes;
 }
+
+/**
+ * True when a subscription the browser already holds was made with this server key. One made with
+ * another key (or with none) receives nothing from the sender and has to be replaced.
+ */
+export function subscribedWithKey(existing: ArrayBuffer | null | undefined, publicKey: string): boolean {
+  if (!existing) return false;
+  const held = new Uint8Array(existing);
+  const wanted = applicationServerKey(publicKey);
+  return held.length === wanted.length && held.every((byte, index) => byte === wanted[index]);
+}

@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 
-import { applicationServerKey, PUSH_WORKER_PATH, type PushEnvironment } from "./push";
+import { applicationServerKey, PUSH_WORKER_PATH, subscribedWithKey, type PushEnvironment } from "./push";
 
 /** What this browser offers for notifications, read in the browser only. */
 export function readPushEnvironment(): PushEnvironment {
@@ -48,8 +48,15 @@ export async function enablePush(publicKey: string): Promise<string> {
   if (permission !== "granted") throw { code: "push_denied" };
   await navigator.serviceWorker.register(PUSH_WORKER_PATH);
   const ready = await navigator.serviceWorker.ready;
+  let held = await ready.pushManager.getSubscription();
+  if (held && !subscribedWithKey(held.options.applicationServerKey, publicKey)) {
+    // Made with another server key: the sender cannot reach it, so forget it and subscribe again.
+    await supabase.from("push_subscriptions").delete().eq("endpoint", held.endpoint);
+    await held.unsubscribe();
+    held = null;
+  }
   const subscription =
-    (await ready.pushManager.getSubscription()) ??
+    held ??
     (await ready.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: applicationServerKey(publicKey),

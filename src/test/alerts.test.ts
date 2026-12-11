@@ -15,7 +15,7 @@ import {
   splitAlerts,
   type AlertRow,
 } from "@/lib/alerts";
-import { applicationServerKey, pushAvailability, type PushEnvironment } from "@/lib/push";
+import { applicationServerKey, pushAvailability, subscribedWithKey, type PushEnvironment } from "@/lib/push";
 
 const alert = (id: string, opened: string, extra: Partial<AlertRow> = {}): AlertRow => ({
   id,
@@ -172,5 +172,13 @@ describe("notifications on a device", () => {
 
   it("turns the server key into bytes", () => {
     expect([...applicationServerKey("AQID-_8")]).toEqual([1, 2, 3, 251, 255]);
+  });
+
+  it("keeps a device only when it was subscribed with the current server key", () => {
+    const held = new Uint8Array([1, 2, 3, 251, 255]).buffer;
+    expect(subscribedWithKey(held, "AQID-_8")).toBe(true);
+    expect(subscribedWithKey(held, "AQID-_4")).toBe(false);
+    expect(subscribedWithKey(new Uint8Array([1, 2, 3]).buffer, "AQID-_8")).toBe(false);
+    expect(subscribedWithKey(null, "AQID-_8")).toBe(false);
   });
 });
