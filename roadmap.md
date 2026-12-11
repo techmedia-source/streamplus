@@ -1,5 +1,10 @@
 # Roadmap
 
+## Correzione logo ufficiale e pay off
+- [x] Scritta originale nelle due disposizioni e nei due temi, mantenendo il logo vivo.
+- [x] Pay off ripristinato nelle schermate di accesso a 320 px; sotto la larghezza minima resta il logo senza pay off.
+- [x] Verifica visiva di accesso, catalogo nei due temi e Allarmi con barra laterale/intestazione (sessione simulata); 191 test verdi.
+
 Fatto: accesso (password, link via email, recupero password), organizzazioni, ruoli con regole nel database, primo accesso, selettore di organizzazione, inviti con link, app di autenticazione, catalogo per owner e admin, tabelle operative con regole sui comandi, Realtime, Simulatore (solo sviluppo, owner e admin; scrive solo su StreamHub con is_simulated), soglie di qualità per organizzazione, sessioni di visione a 20 secondi, funzioni dei permessi isolate. Indirizzo di ritorno dell'anteprima aggiunto dall'utente in Supabase (Authentication → URL Configuration).
 
 - [ ] Prova completa con un account vero (registrazione, conferma email, creazione organizzazione, codice, invito accettato): attende la prima registrazione dell'utente; da qui non si possono creare sessioni sul suo Supabase.

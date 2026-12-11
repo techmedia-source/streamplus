@@ -142,6 +142,8 @@
   --info: #4c9aff;
   --offline: #6b7280;
   --brand-arc: #9aa3af;
+  --brand-dark-art: inline;
+  --brand-light-art: none;
   --line: #2a303a;
   --line-strong: #6b7280;
   --on-onair: #ffffff;
@@ -164,6 +166,8 @@
   --info: #1a5fd0;
   --offline: #7a828e;
   --brand-arc: #7a828e;
+  --brand-dark-art: none;
+  --brand-light-art: inline;
   --line: #d5d9df;
   --line-strong: #7a828e;
   --on-onair: #ffffff;

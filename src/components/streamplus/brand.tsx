@@ -1,5 +1,9 @@
 import type { BrandDot } from "@/lib/brand";
 import { cn } from "@/lib/utils";
+import horizontalDark from "@/assets/streamplus-orizzontale-scuro.png.asset.json";
+import horizontalLight from "@/assets/streamplus-orizzontale-chiaro.png.asset.json";
+import payoffDark from "@/assets/streamplus-payoff-scuro.png.asset.json";
+import payoffLight from "@/assets/streamplus-payoff-chiaro.png.asset.json";
 
 import { ORBIT_INNER, ORBIT_INNER_SMALL, ORBIT_OUTER, ORBIT_OUTER_SMALL } from "./brand-paths";
 
@@ -110,24 +114,9 @@ export interface BrandLogoProps {
 }
 
 /**
- * "Stream" Extra Bold, "Plus" Light grey, closed by the red dot; tracking -0.03 em. The dot is
- * drawn, not typed: the full stop of the font changes size with the font file in use.
- */
-function Name({ x, y, size, dot }: { x: number; y: number; size: number; dot: [number, number, number] }) {
-  return (
-    <>
-      <text x={x} y={y} fontSize={size} letterSpacing={-0.03 * size}>
-        <tspan fontWeight="800">Stream</tspan>
-        <tspan fontWeight="300" dx={size / 80} className="text-text-muted">Plus</tspan>
-      </text>
-      <circle cx={dot[0]} cy={dot[1]} r={dot[2]} className="text-onair" />
-    </>
-  );
-}
-
-/**
- * Full logo, measured on the owner's files (visual identity v1.2). One drawing per layout, so
- * proportions and the alignment of the pay off never change with its size.
+ * The owner's raster artwork supplies the lettering, punctuation, divider and pay off unchanged.
+ * Only the symbol is overlaid from the original outlines so its live state can still change.
+ * Both theme assets share exactly the same coordinates; nested theme scopes select the artwork.
  */
 export function BrandLogo({
   dot = "brand",
@@ -140,42 +129,37 @@ export function BrandLogo({
   const horizontal = layout === "horizontal";
   return (
     <svg
-      viewBox={horizontal ? "0 0 1491 270" : payoff ? "0 0 1500 550" : "0 0 1500 412"}
+      viewBox={horizontal ? "0 0 1491 270" : payoff ? "0 0 1499 549" : "0 0 1499 411"}
       role="img"
-      aria-label={label ? `StreamPlus · ${label}` : "StreamPlus"}
+      aria-label={["StreamPlus", payoff && !horizontal ? `${BRAND_PAYOFF}.` : null, label].filter(Boolean).join(" · ")}
       data-brand-dot={dot}
       data-brand-degraded={degraded ? "" : undefined}
       data-brand-layout={layout}
-      className={cn("block h-auto shrink-0 text-text", className)}
+      data-brand-payoff={payoff && !horizontal ? "" : undefined}
+      className={cn("block h-auto shrink-0 overflow-hidden text-text", className)}
     >
+      <image
+        href={horizontal ? horizontalDark.url : payoffDark.url}
+        width={horizontal ? 1491 : 1499}
+        height={horizontal ? 270 : 549}
+        style={{ display: "var(--brand-dark-art)" }}
+        aria-hidden="true"
+      />
+      <image
+        href={horizontal ? horizontalLight.url : payoffLight.url}
+        width={horizontal ? 1491 : 1499}
+        height={horizontal ? 270 : 549}
+        style={{ display: "var(--brand-light-art)" }}
+        aria-hidden="true"
+      />
       {horizontal ? (
-        <>
-          <g transform="translate(-18 2) scale(2.65)">
+          <g transform="translate(-17.5 2.5) scale(2.65)">
             <Symbol dot={dot} degraded={degraded} small={false} />
           </g>
-          <rect x="330" y="0" width="8" height="270" fill="currentColor" className="text-line" />
-          <g fill="currentColor" aria-hidden="true">
-            <Name x={418} y={206} size={200} dot={[1477, 194, 13]} />
-          </g>
-        </>
       ) : (
-        <>
-          <g transform="translate(-27.5 -22.5) scale(3.6)">
+          <g transform="translate(-27 -22) scale(3.6)">
             <Symbol dot={dot} degraded={degraded} small={false} />
           </g>
-          <g fill="currentColor" aria-hidden="true">
-            <Name x={212} y={408} size={239} dot={[1482, 393.5, 16]} />
-            {payoff ? (
-              // The dot of the pay off sits under the dot of the name, at the same distance from the "s".
-              <>
-                <text x="1460" y="536" textAnchor="end" fontSize="70" fontWeight="600" letterSpacing="-0.7">
-                  {BRAND_PAYOFF}
-                </text>
-                <circle cx="1473" cy="530.5" r="5.5" className="text-onair" />
-              </>
-            ) : null}
-          </g>
-        </>
       )}
     </svg>
   );
