@@ -22,6 +22,14 @@ const NOW = Date.parse("2026-12-11T07:00:00Z");
 const iso = (offsetMs: number) => new Date(NOW + offsetMs).toISOString();
 
 describe("Agent image", () => {
+  it.each(["0.1.0", "0.1.1"])("uses the exact configured release %s without enabling commands", (version) => {
+    const image = `ghcr.io/techmedia-source/streamplus-agent:${version}`;
+    expect(resolveAgentImage(image)).toEqual({ image, provisional: false });
+    const command = dockerRunCommand({ image, backendUrl: "https://example.supabase.co", backendKey: "sb_publishable_abc", token: "tok123" });
+    expect(command.trim().endsWith(image)).toBe(true);
+    expect(command).not.toContain("STREAMPLUS_DRY_RUN=0");
+  });
+
   it("is provisional until AGENT_IMAGE names a published image", () => {
     expect(resolveAgentImage(undefined)).toEqual({ image: AGENT_IMAGE_PROVISIONAL, provisional: true });
     expect(resolveAgentImage("  ")).toEqual({ image: AGENT_IMAGE_PROVISIONAL, provisional: true });

@@ -17,6 +17,10 @@ dall'API di StreamHub, lo manda a StreamPlus ed esegue i comandi della regia.
 
 ## Installazione
 
+**La versione `0.1.0` si usa solo in modalità prova.** Lasciare `STREAMPLUS_DRY_RUN=1`
+(valore predefinito) e non impostare `STREAMPLUS_DRY_RUN=0`: i comandi attivi si usano
+solo dalla versione `0.1.1` in poi, dopo che la relativa immagine è stata pubblicata.
+
 **1. Creare il file `streamplus.env`**, leggibile solo da chi lo crea, prima di scriverci la chiave:
 
 ```sh
@@ -42,7 +46,7 @@ docker run -d --name streamplus-agent \
   -v streamplus-agent:/data \
   --read-only --tmpfs /tmp:rw,size=16m --cap-drop ALL --security-opt no-new-privileges \
   --restart unless-stopped \
-  ghcr.io/techmedia-source/streamplus-agent:1
+  ghcr.io/techmedia-source/streamplus-agent:0.1.0
 ```
 
 Al primo avvio l'Agent scambia il token monouso con un token permanente e lo salva in
@@ -68,6 +72,9 @@ docker inspect --format '{{.State.Health.Status}}' streamplus-agent   # healthy
 | `STREAMHUB_TLS_FINGERPRINT` | no | Impronta SHA-256 del certificato di StreamHub: attiva HTTPS. |
 | `STREAMPLUS_DRY_RUN` | no | `1` (predefinito) modalità prova; `0` comandi attivi. |
 | `LOG_LEVEL` | no | `debug`, `info` (predefinito), `warn`, `error`. |
+
+`STREAMPLUS_DRY_RUN=0` si usa **solo dalla `0.1.1` in poi**: la `0.1.0` è riservata
+alla modalità prova. Questa è una regola d'installazione, non un blocco nella vecchia immagine.
 
 ### La chiave pubblica (`STREAMPLUS_KEY`)
 
@@ -103,9 +110,12 @@ L'Agent parte sempre in modalità prova (`STREAMPLUS_DRY_RUN=1`, anche se la var
 
 Serve per verificare, al primo collegamento, che in StreamPlus si veda lo stato vero.
 
-**Per attivare i comandi** si ricrea il contenitore aggiungendo `-e STREAMPLUS_DRY_RUN=0`:
+**Per attivare i comandi, dalla `0.1.1` in poi**, si aggiorna prima l'immagine e si
+ricrea il contenitore aggiungendo `-e STREAMPLUS_DRY_RUN=0`. Il seguente esempio si usa
+solo dopo la pubblicazione della `0.1.1`, mai con la `0.1.0`:
 
 ```sh
+docker pull ghcr.io/techmedia-source/streamplus-agent:0.1.1
 docker rm -f streamplus-agent
 docker run -d --name streamplus-agent \
   --env-file streamplus.env \
@@ -114,7 +124,7 @@ docker run -d --name streamplus-agent \
   -v streamplus-agent:/data \
   --read-only --tmpfs /tmp:rw,size=16m --cap-drop ALL --security-opt no-new-privileges \
   --restart unless-stopped \
-  ghcr.io/techmedia-source/streamplus-agent:1
+  ghcr.io/techmedia-source/streamplus-agent:0.1.1
 ```
 
 Non serve un nuovo token: il volume `streamplus-agent` conserva la registrazione. In alternativa
@@ -125,13 +135,23 @@ firmware dalle Impostazioni di StreamPlus: fino ad allora nessun comando viene c
 
 ## Aggiornamento
 
+Per aggiornare si cambia **la versione esatta sia nel `docker pull` sia nell'immagine
+alla fine del `docker run`**, poi si ricrea il contenitore mantenendo il volume.
+Il comando qui sotto usa la versione attualmente pubblicata per la modalità prova:
+
 ```sh
-docker pull ghcr.io/techmedia-source/streamplus-agent:1
+docker pull ghcr.io/techmedia-source/streamplus-agent:0.1.0
 docker rm -f streamplus-agent
 # poi lo stesso docker run dell'installazione, senza STREAMPLUS_ENROLL_TOKEN
 ```
 
 Il volume conserva il token: non serve registrare di nuovo l'Agent.
+
+Dopo la creazione del tag `agent-v0.1.1` e la pubblicazione riuscita dell'immagine,
+sostituire `:0.1.0` con `:0.1.1` nei due comandi. Solo da quel momento la configurazione
+`AGENT_IMAGE` di StreamPlus passa a `ghcr.io/techmedia-source/streamplus-agent:0.1.1`.
+Fino ad allora resta `:0.1.0`, solo in modalità prova. I tag mobili `0.1` e `0`
+non identificano una versione precisa; il tag `1` non esiste.
 
 ## Disinstallazione
 
@@ -290,5 +310,7 @@ docker build -t streamplus-agent .
 ```
 
 L'immagine viene costruita e pubblicata su `ghcr.io/techmedia-source/streamplus-agent` dal flusso
-`.github/workflows/agent-image.yml` quando si crea un tag `agent-v*` (per esempio `agent-v1.0.0`,
-che pubblica `1.0.0`, `1.0` e `1`).
+`.github/workflows/agent-image.yml` quando si crea un tag `agent-v*`. La prossima release
+è `agent-v0.1.1`, che pubblica `0.1.1`, `0.1` e `0`, con le correzioni allo stop durante
+l'avvio, all'esito “Inviato, non verificabile” e all'esito tardivo dopo timeout.
+Le azioni del flusso usano Node 24; test e pubblicazione amd64/arm64 restano invariati.

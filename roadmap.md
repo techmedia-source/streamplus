@@ -64,7 +64,7 @@ Fatto (10 dicembre 2026, sera): logo vivo con regola unica in ordine di priorit�
 Fatto: Impostazioni in Altro (StreamHub con stato dell'Agent, firmware, ultimo contatto; aggiunta, modifica, rimozione; procedura guidata con comando docker, token monouso di 30 minuti e attesa che diventa verde; revoca dell'Agent; nomi personalizzati di ingressi e uscite; utenti e ruoli; assegnazione degli ingressi anche dal Dettaglio), registro di amministrazione admin_events con filtro "Comandi / Amministrazione" ed esportazione, file register-agent consegnato.
 
 - [ ] Caricare su Supabase la Edge Function register-agent (in Files) con --no-verify-jwt: la carica l'utente.
-- [ ] Impostare AGENT_IMAGE quando l'immagine dell'Agent sarà pubblicata: fino ad allora la procedura mostra "Agent in arrivo".
+- [x] AGENT_IMAGE configurata dopo la pubblicazione dichiarata dall'utente: versione esatta 0.1.0, solo modalità prova.
 - [ ] Prova delle Impostazioni con l'account vero e della registrazione con la funzione pubblicata: da qui provate solo con dati finti.
 - [ ] Email di invito e avvisi: sempre in attesa del dominio email.
 
@@ -85,7 +85,7 @@ Fatto (via libera dell'11/12/2026): agents.dry_run e agents.started_at, agent_he
 
 - Fatto (11/12/2026): i membri leggono agents.revoked_at e agents.registered_at; token_hash e wake_topic restano nascosti.
 - Fatto (11/12/2026): test per ruolo (e2e/pages_by_role.py) con cinque utenti temporanei creati e cancellati dal test stesso (owner, admin, regia, operatore, viewer): 16 pagine per ruolo, nessuna lettura rifiutata; pulizia verificata anche fermando il test a metà. L'elenco delle pagine che falliscono va sempre mandato all'utente prima di correggerle.
-- [x] Destinazione dell'immagine scelta dall'utente: ghcr.io/techmedia-source/streamplus-agent, aggiornata in .github/workflows/agent-image.yml e nel README. AGENT_IMAGE resta da impostare dopo la pubblicazione dell'immagine.
+- [x] Destinazione dell'immagine scelta dall'utente: ghcr.io/techmedia-source/streamplus-agent; AGENT_IMAGE configurata sulla versione pubblicata 0.1.0.
 - [ ] Non provato qui: costruzione dell'immagine Docker (amd64/arm64), flusso GitHub Actions, StreamHub vero. Sei punti da verificare al primo collegamento sono in agent/README.md.
 - [ ] Conferma dell'utente: nel Registro il filtro "Fallito" comprende anche i "Non confermato".
 
@@ -104,3 +104,10 @@ Fatto (via libera dell'11/12/2026): agents.dry_run e agents.started_at, agent_he
 - [x] Verificato sul database reale che completamento normale, timeout e risultato tardivo non cancellino o cambino l’Agent destinatario; identificativo escluso dal Registro.
 
 - [x] Protezione aggiuntiva verificata: senza conferma di ricezione del timeout, nessun invio tardivo che possa nasconderlo.
+
+## Preparazione release 0.1.1
+- [x] Configurare l'immagine installabile 0.1.0; README con 0.1.0 solo prova, comandi attivi dalla 0.1.1 e cambio della versione in pull/run.
+- [x] Aggiornare tutte le azioni del workflow alle versioni con Node 24, verificate sui file ufficiali.
+- [x] Pacchetto e lockfile Agent allineati a 0.1.1, senza tag; 57 test Agent e 200 test app superati, tipi Agent verificati. Le tre correzioni erano già presenti e sono state riesercitate.
+- [x] Configurazione AGENT_IMAGE salvata con lo strumento dedicato; esiti verificati nel catalogo scuro/chiaro, YAML e controlli di compilazione senza errori. Procedura di installazione con account vero e nuova esecuzione GitHub Actions non provate in questo turno; i 29 test di accettazione sul database non rieseguiti.
+- [ ] Passare AGENT_IMAGE a 0.1.1: attende il tag agent-v0.1.1 creato dall'utente e la pubblicazione riuscita dell'immagine.

@@ -1,6 +1,6 @@
 {
   "name": "streamplus-agent",
-  "version": "1.0.0",
+  "version": "0.1.1",
   "private": true,
   "description": "StreamPlus Agent: reads a Haivision StreamHub and talks to StreamPlus. Outgoing connections only.",
   "type": "module",
