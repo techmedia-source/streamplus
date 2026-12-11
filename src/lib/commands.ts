@@ -15,7 +15,7 @@ export type CommandStatus = "queued" | "running" | "done" | "failed" | "expired"
 export const COMMAND_UNVERIFIED = "unverified";
 
 /** What the person sees: the stored status, plus "not confirmed" told apart from a failure. */
-export type CommandPhase = CommandStatus | "unverified";
+export type CommandPhase = CommandStatus | "unverified" | "sent_unverifiable" | "done_late";
 
 /**
  * What the person sees of a command. Only a command still queued after its expiry reads as
@@ -23,9 +23,15 @@ export type CommandPhase = CommandStatus | "unverified";
  * A failure with the error `unverified` reads "not confirmed".
  */
 export function commandPhase(
-  command: { status: CommandStatus; expires_at: string; error?: string | null | undefined },
+  command: { status: CommandStatus; expires_at: string; error?: string | null | undefined; result?: unknown; late_result?: unknown },
   now: number,
 ): CommandPhase {
+  const late = command.late_result;
+  if (command.status === "failed" && late !== null && typeof late === "object" && "status" in late
+      && late.status === "done" && "result" in late && late.result !== null && typeof late.result === "object"
+      && "verified" in late.result && late.result.verified === true) return "done_late";
+  if (command.status === "done" && command.result !== null && typeof command.result === "object"
+      && "verified" in command.result && command.result.verified === false) return "sent_unverifiable";
   if (command.status === "failed" && command.error === COMMAND_UNVERIFIED) return "unverified";
   return command.status === "queued" && now > new Date(command.expires_at).getTime()
     ? "expired"

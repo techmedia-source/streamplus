@@ -56,6 +56,7 @@ export function commandErrorKey(error: string | null | undefined): MessageKey | 
 
 /** A result the Agent wrote after the command was closed: shown beside the outcome, never instead. */
 export function lateResultKey(status: string | null | undefined): MessageKey | undefined {
+  if (status === "sent_unverifiable") return "cmd.late.sentUnverifiable";
   if (status === "done") return "cmd.late.done";
   if (status === "failed") return "cmd.late.failed";
   if (status === "rejected") return "cmd.late.rejected";

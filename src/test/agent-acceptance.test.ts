@@ -709,6 +709,103 @@ describe.skipIf(!enabled)("Agent interface v1: acceptance on the real project", 
     expect(await commandRow(slow)).toEqual(late);
   }, 120_000);
 
+  it("delivery receipt: normal, timeout and late writes cannot erase or replace the receiving Agent", async () => {
+    const id = await newCommand(org.a, hub.a, ids.a["a1"] ?? null);
+    await agent(tok.a, AGENT_RPC.fetchCommands, { max: 50 });
+    const receipt = ((await commandRow(id))["result"] as Json)["_agent_id"];
+    expect(typeof receipt).toBe("string");
+    const different = crypto.randomUUID();
+    // Direct writes may neither omit nor change the receipt, even as the service role.
+    for (const result of [null, { _agent_id: different }]) {
+      const rejected = await admin.from("commands").update({ result }).eq("id", id);
+      expect(rejected.error?.message).toBe("command_immutable");
+      expect(((await commandRow(id))["result"] as Json)["_agent_id"]).toBe(receipt);
+    }
+    const done = await agent(tok.a, AGENT_RPC.completeCommand, { command_id: id, status: "done", error: null,
+      result: { hub_status_code: 200, hub_response: {}, verified: false, duration_ms: 10, _agent_id: different } });
+    expect(done).toEqual({ ok: true, late: false });
+    expect(((await commandRow(id))["result"] as Json)["_agent_id"]).toBe(receipt);
+    const empty = await newCommand(org.a, hub.a, ids.a["a1"] ?? null);
+    await agent(tok.a, AGENT_RPC.fetchCommands, { max: 50 });
+    expect(await agent(tok.a, AGENT_RPC.completeCommand, { command_id: empty, status: "done", result: null, error: null }))
+      .toEqual({ ok: true, late: false });
+    expect(((await commandRow(empty))["result"] as Json)["_agent_id"]).toBe(receipt);
+    const timeout = await newCommand(org.a, hub.a, ids.a["a1"] ?? null);
+    await agent(tok.a, AGENT_RPC.fetchCommands, { max: 50 });
+    expect(await agent(tok.a, AGENT_RPC.completeCommand, { command_id: timeout, status: "failed", result: null, error: "hub_timeout" }))
+      .toEqual({ ok: true, late: false });
+    expect(((await commandRow(timeout))["result"] as Json)["_agent_id"]).toBe(receipt);
+    for (const result of [null, { _agent_id: different }]) {
+      const rejected = await admin.from("commands").update({ result }).eq("id", timeout);
+      expect(rejected.error?.message).toBe("command_immutable");
+    }
+    const late = await agent(tok.a, AGENT_RPC.completeCommand, { command_id: timeout, status: "done", error: null,
+      result: { hub_status_code: 200, hub_response: {}, verified: true, duration_ms: 45_100, _agent_id: different } });
+    expect(late).toEqual({ ok: true, late: true });
+    const saved = await commandRow(timeout);
+    expect((saved["result"] as Json)["_agent_id"]).toBe(receipt);
+    expect(((saved["late_result"] as Json)["result"] as Json)["_agent_id"]).toBe(receipt);
+    expect(saved).toMatchObject({ status: "failed", error: "hub_timeout" });
+  });
+
+  it("late timeout: only verified execution within five minutes is saved, with timeout preserved", async () => {
+    const id = await newCommand(org.a, hub.a, ids.a["a1"] ?? null);
+    await agent(tok.a, AGENT_RPC.fetchCommands, { max: 50 });
+    expect(await agent(tok.a, AGENT_RPC.completeCommand, { command_id: id, status: "failed", result: null, error: "hub_timeout" }))
+      .toEqual({ ok: true, late: false });
+    const timedOut = await commandRow(id);
+    const result = { hub_status_code: 200, hub_response: { applied: true }, verified: true, duration_ms: 45_100 };
+    expect(await agent(tok.a, AGENT_RPC.completeCommand, { command_id: id, status: "done", result: { ...result, verified: false }, error: null }))
+      .toEqual({ ok: false, error: "invalid_payload" });
+    expect((await commandRow(id))["late_at"]).toBeNull();
+    // A command just inside the five-minute window is still accepted.
+    await must(admin.from("commands").update({ expires_at: new Date(Date.now() - 295_000).toISOString() }).eq("id", id));
+    expect(await agent(tok.a, AGENT_RPC.completeCommand, { command_id: id, status: "done", result, error: null }))
+      .toEqual({ ok: true, late: true });
+    const late = await commandRow(id);
+    expect(late).toMatchObject({ status: "failed", error: "hub_timeout", result: timedOut["result"],
+      finished_at: timedOut["finished_at"], late_result: { status: "done", result } });
+    expect(late["late_at"]).not.toBeNull();
+    const again = await agent(tok.a, AGENT_RPC.completeCommand, { command_id: id, status: "done", result: { ...result, duration_ms: 46_000 }, error: null });
+    expect(again).toEqual({ ok: true, late: true });
+    expect(await commandRow(id)).toEqual(late);
+  });
+
+  it("late timeout: beyond five minutes is refused without changing the timeout", async () => {
+    const id = await newCommand(org.a, hub.a, ids.a["a1"] ?? null);
+    await agent(tok.a, AGENT_RPC.fetchCommands, { max: 50 });
+    await agent(tok.a, AGENT_RPC.completeCommand, { command_id: id, status: "failed", result: null, error: "hub_timeout" });
+    await must(admin.from("commands").update({ expires_at: new Date(Date.now() - 301_000).toISOString() }).eq("id", id));
+    const before = await commandRow(id);
+    expect(await agent(tok.a, AGENT_RPC.completeCommand, { command_id: id, status: "done", error: null,
+      result: { hub_status_code: 200, hub_response: {}, verified: true, duration_ms: 45_100 } }))
+      .toEqual({ ok: false, error: "command_expired" });
+    expect(await commandRow(id)).toEqual(before);
+  });
+
+  it("late timeout: a replacement Agent on the same StreamHub cannot complete its predecessor's command", async () => {
+    const organization = (await must<{ id: string }>(admin.from("organizations").insert({ name: `zz-acceptance-late-${stamp}` }).select("id").single())).id;
+    try {
+      const originalToken = randomToken();
+      const replacementToken = randomToken();
+      const streamhub = await must<string>(admin.rpc("sim_create_hub", { _org: organization, _token_hash: await sha256Hex(originalToken) }));
+      const snapshot = await agent(originalToken, AGENT_RPC.syncState, { poll_ok: true, full: true, inputs: [input("late-unit", 1)], outputs: [] });
+      const rows = snapshot["inputs"] as { id: string }[];
+      const id = await newCommand(organization, streamhub, rows[0]?.id ?? null);
+      await agent(originalToken, AGENT_RPC.fetchCommands, { max: 50 });
+      await agent(originalToken, AGENT_RPC.completeCommand, { command_id: id, status: "failed", result: null, error: "hub_timeout" });
+      const before = await commandRow(id);
+      await must(admin.from("agents").delete().eq("streamhub_id", streamhub));
+      await must(admin.from("agents").insert({ org_id: organization, streamhub_id: streamhub, token_hash: await sha256Hex(replacementToken) }));
+      expect(await agent(replacementToken, AGENT_RPC.completeCommand, { command_id: id, status: "done", error: null,
+        result: { hub_status_code: 200, hub_response: {}, verified: true, duration_ms: 45_100 } }))
+        .toEqual({ ok: false, error: "forbidden" });
+      expect(await commandRow(id)).toEqual(before);
+    } finally {
+      await must(admin.from("organizations").delete().eq("id", organization));
+    }
+  });
+
   it("with the organization suspended every call answers org_suspended", async () => {
     const pending = await newCommand(org.b, hub.b, ids.b["b1"] ?? null);
     await must(admin.from("organizations").update({ delete_after: new Date(Date.now() + 30 * 86_400_000).toISOString() }).eq("id", org.b));

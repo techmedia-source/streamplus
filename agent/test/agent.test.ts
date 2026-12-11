@@ -1,13 +1,13 @@
 import { stat } from "node:fs/promises";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { REVOKED_MESSAGE } from "../src/agent.js";
+import { Agent, REVOKED_MESSAGE } from "../src/agent.js";
 import { LIMITS } from "../src/contract.js";
 import { FatalError, NEW_COMMAND, ensureIdentity } from "../src/register.js";
 import { StreamPlusClient } from "../src/streamplus.js";
 import { ENDPOINTS } from "../src/streamhub.js";
 import { fakeInput, makeJpeg } from "./fake-streamhub.js";
-import { ENROLL_TOKEN, createWorld, pause, until, type World } from "./harness.js";
+import { ENROLL_TOKEN, FAST, createWorld, pause, until, type World } from "./harness.js";
 
 let world: World;
 afterEach(async () => {
@@ -268,6 +268,24 @@ describe("comandi", () => {
     expect(world.plus.violations).toEqual([]);
   });
 
+  it("timeout dopo invio: consegna prima il timeout, poi l'esito verificato, senza ripetere l'azione", async () => {
+    world = await createWorld({ dryRun: false });
+    world.hub.liveResponseDelayMs = 160;
+    world.agent = new Agent({ config: world.config, log: world.log, api: world.api, wake: world.wake,
+      store: world.store, timings: { ...FAST, commandTimeoutMs: 80, hubTimeoutMs: 500 } });
+    world.agent.start();
+    await ready();
+    const start = world.command("live.start");
+    world.plus.queue.push(start);
+    world.wake.wake();
+    await until(() => world.plus.completed.filter((row) => row["command_id"] === start["id"]).length === 2);
+    const delivered = world.plus.completed.filter((row) => row["command_id"] === start["id"]);
+    expect(delivered[0]).toMatchObject({ status: "failed", error: "hub_timeout" });
+    expect(delivered[1]).toMatchObject({ status: "done", error: null, result: { verified: true } });
+    expect(world.hub.mutatingCalls.map((call) => call.path)).toEqual(["/inputs/1/live/start"]);
+    expect(world.plus.violations).toEqual([]);
+  });
+
   it("se l'uid non c'è più il comando fallisce con input_not_found, mai eseguito su un altro ingresso", async () => {
     world = await createWorld({ dryRun: false });
     world.startAgent();
@@ -434,7 +452,7 @@ describe("guasti", () => {
     await ready();
     await world.plus.stop();
     const reads = world.hub.calls.length;
-    await pause(600);
+    await until(() => world.hub.calls.length > reads, 6_000, "lettura StreamHub mentre StreamPlus è irraggiungibile");
     expect(world.hub.calls.length).toBeGreaterThan(reads);
     expect(world.hub.mutatingCalls).toEqual([]);
 

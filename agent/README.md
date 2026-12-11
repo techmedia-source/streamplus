@@ -204,7 +204,7 @@ dell'`uid` in `GET /inputs`.
 | Comando StreamPlus | Metodo e percorso | Parametri | Conferma rileggendo |
 | --- | --- | --- | --- |
 | `live.start` | `GET /inputs/{id}/live/start` | — | `channelStatus = 2` |
-| `live.stop` | `GET /inputs/{id}/live/stop` | — | `channelStatus ≠ 2` |
+| `live.stop` | `GET /inputs/{id}/live/stop` | — | `channelStatus = 1` (idle) |
 | `live.eject` | `GET /inputs/{id}/live/eject` | — | `connectionStatus = 0` |
 | `live.set_latency` | `POST /inputs/{id}/live/latency` | corpo `{ "value": ms }` | `liveInfo.delay` |
 | `live.set_bitrate` | `POST /inputs/{id}/live/bitrate` | corpo `{ "value": kbit/s }` | `liveInfo.videoCappedBitrate` |
@@ -254,6 +254,28 @@ Ognuno ha il suo messaggio in italiano e in inglese nell'app.
 4. **`latitude` / `longitude`**: attese come testo numerico; testo vuoto = nessuna posizione.
 5. **`connectionStatus` per ingressi non SafeStreams** (RTSP, SRT…): la documentazione lo dà solo
    per SST; l'Agent considera attivo anche un ingresso con `channelStatus = 2`.
+
+6. **Valori intermedi di `channelStatus`** durante avvio, connessione, arresto ed errore:
+   verificare le sequenze reali. Solo `1` (idle) soddisfa già `live.stop`, solo `2` (running)
+   soddisfa già `live.start`; negli altri stati si rilegge e si invia il comando.
+
+Dopo un timeout successivo all'invio, l'Agent rilegge subito lo stato una sola volta (massimo
+10 s). Se l'effetto è verificato, consegna un secondo esito per `late_result`, senza ripetere
+l'azione e senza sostituire il timeout. Il server accetta solo l’Agent destinatario e solo entro
+5 minuti da `expires_at`; l’app mostra “Eseguito in ritardo” con il timeout iniziale ancora visibile. Nessun esito tardivo positivo per i comandi senza stato
+leggibile (`record.start` / `record.stop`); nell'app `done` con `verified: false` significa
+“Inviato, non verificabile”, non confermato.
+
+**Ricevuta e conservazione lato server:** `agent_fetch_commands` registra l’Agent destinatario
+in `commands.result._agent_id`. `agent_complete_command` mantiene questa ricevuta in ogni
+completamento (anche con risultato nullo o con un identificativo diverso nel payload), e
+`commands_before_update` impedisce di cancellarla o cambiarla. Nessuna nuova colonna.
+Un Agent sostitutivo sullo stesso StreamHub non può completare i comandi del precedente.
+Esiti oltre `expires_at + 5 minuti` sono rifiutati con `command_expired`; per un timeout è
+ammesso solo un esito `done` con `verified: true`. Il risultato tardivo si conserva una sola
+volta in `late_result` / `late_at`; il timeout e il suo orario restano intatti.
+`list_command_log` non restituisce la ricevuta dell’Agent e distingue i successi non verificabili,
+anche tardivi; il filtro “Fatto” continua a usare lo stato memorizzato `done`.
 
 ## Sviluppo
 

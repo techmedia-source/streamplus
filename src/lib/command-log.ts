@@ -1,4 +1,4 @@
-import type { CommandStatus } from "./commands";
+import { COMMAND_UNVERIFIED, type CommandPhase, type CommandStatus } from "./commands";
 
 /** Rows of the command log read per page on screen. */
 export const LOG_PAGE_SIZE = 50;
@@ -48,6 +48,14 @@ export interface LogRow {
   late_status: string | null;
   late_error: string | null;
   late_at: string | null;
+}
+
+/** Display phase from the log RPC; done filtering still uses the stored status. */
+export function logCommandPhase(row: Pick<LogRow, "phase" | "error"> & { late_status?: string | null }): CommandPhase {
+  if (row.phase === "failed" && row.late_status === "done") return "done_late";
+  if (row.phase === "failed" && row.error === COMMAND_UNVERIFIED) return "unverified";
+  if (row.phase === "sent_unverifiable") return "sent_unverifiable";
+  return isLogPhase(row.phase) ? row.phase : "queued";
 }
 
 export interface LogFilters {

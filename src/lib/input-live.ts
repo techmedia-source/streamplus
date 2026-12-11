@@ -22,9 +22,9 @@ export const COMMAND_LOG_SIZE = 5;
 
 export type CommandRow = Pick<
   Database["public"]["Tables"]["commands"]["Row"],
-  "id" | "type" | "status" | "error" | "params" | "created_at" | "expires_at"
+  "id" | "type" | "status" | "error" | "params" | "created_at" | "expires_at" | "result" | "late_result"
 >;
-const COMMAND_COLUMNS = "id, type, status, error, params, created_at, expires_at";
+const COMMAND_COLUMNS = "id, type, status, error, params, created_at, expires_at, result, late_result";
 
 export function isLiveFrameFresh(receivedAt: number | null, now: number): boolean {
   return receivedAt !== null && now - receivedAt <= LIVE_FRAME_MAX_AGE_MS;
@@ -159,6 +159,8 @@ export function useInputCommands(input: { id: string; org_id: string; streamhub_
         type: row.type,
         status: row.status,
         error: row.error ?? null,
+        result: row.result ?? null,
+        late_result: row.late_result ?? null,
         params: row.params ?? {},
         created_at: row.created_at,
         expires_at: row.expires_at,

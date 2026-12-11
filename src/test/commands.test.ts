@@ -80,6 +80,22 @@ describe("Command state", () => {
     expect(isCommandPending("unverified")).toBe(false);
   });
 
+  it("done with verified:false is sent, not confirmed, for both unit recording commands", () => {
+    for (const type of [COMMAND.recordUnitStart, COMMAND.recordUnitStop]) {
+      expect(commandPhase({ ...command("done", type), result: { verified: false } }, sentAt)).toBe("sent_unverifiable");
+      expect(commandPhase({ ...command("done", type), result: { verified: true } }, sentAt)).toBe("done");
+      expect(commandPhase({ ...command("failed", type), result: { verified: false } }, sentAt)).toBe("failed");
+    }
+    expect(isCommandPending("sent_unverifiable")).toBe(false);
+  });
+
+  it("a verified late effect updates the display but keeps the original timeout", () => {
+    const original = { ...command("failed"), error: "hub_timeout", late_result: { status: "done", result: { verified: true } } };
+    expect(commandPhase(original, sentAt)).toBe("done_late");
+    expect(original.error).toBe("hub_timeout");
+    expect(commandPhase({ ...original, late_result: { status: "done", result: { verified: false } } }, sentAt)).toBe("failed");
+  });
+
   it("every error a command can end with has its own Italian sentence, never the code", () => {
     const required = [
       "dry_run",

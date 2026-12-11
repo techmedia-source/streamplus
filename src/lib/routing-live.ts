@@ -93,9 +93,9 @@ export function useLiveOutputs(orgId: string) {
 
 export type RouteCommandRow = Pick<
   Database["public"]["Tables"]["commands"]["Row"],
-  "id" | "type" | "status" | "error" | "params" | "created_at" | "expires_at" | "input_id"
+  "id" | "type" | "status" | "error" | "params" | "created_at" | "expires_at" | "input_id" | "result" | "late_result"
 >;
-const ROUTE_COLUMNS = "id, type, status, error, params, created_at, expires_at, input_id";
+const ROUTE_COLUMNS = "id, type, status, error, params, created_at, expires_at, input_id, result, late_result";
 
 const routesKey = (orgId: string) => ["route-commands", orgId] as const;
 
@@ -139,6 +139,8 @@ export function useRouteCommands(orgId: string) {
         type: row.type,
         status: row.status,
         error: row.error ?? null,
+        result: row.result ?? null,
+        late_result: row.late_result ?? null,
         params: row.params ?? {},
         created_at: row.created_at,
         expires_at: row.expires_at,

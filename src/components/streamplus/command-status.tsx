@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 const view: Record<CommandPhase, { icon: LucideIcon; label: MessageKey; tone: string }> = {
   queued: { icon: Clock, label: "cmd.phase.queued", tone: "text-text-muted" },
   running: { icon: LoaderCircle, label: "cmd.phase.running", tone: "text-info" },
+  done_late: { icon: ClockAlert, label: "cmd.phase.doneLate", tone: "text-warn" },
+  sent_unverifiable: { icon: TriangleAlert, label: "cmd.phase.sentUnverifiable", tone: "text-warn" },
   done: { icon: CircleCheck, label: "cmd.phase.done", tone: "text-ready" },
   failed: { icon: OctagonAlert, label: "cmd.phase.failed", tone: "text-error" },
   expired: { icon: ClockAlert, label: "cmd.phase.expired", tone: "text-warn" },
@@ -67,7 +69,7 @@ export function CommandStatusRow({ label, phase, error, sentAt, className }: Com
       <CommandPhaseBadge phase={phase} className="max-w-48 text-right" />
       <span className="col-span-2 min-w-0 text-xs break-words text-text-muted">
         <span className="tabular-nums">{formatClock(sentAt, localeTag)}</span>
-        {phase === "failed" && error ? ` · ${error}` : null}
+        {(phase === "failed" || phase === "done_late") && error ? ` · ${error}` : null}
       </span>
     </li>
   );

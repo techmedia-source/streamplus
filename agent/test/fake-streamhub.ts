@@ -120,6 +120,8 @@ export class FakeStreamHub {
   startDelayMs = 0;
   /** `live/start` is answered 200 but the state never changes. */
   ignoreStart = false;
+  /** State changes before this delayed action response (timeout tests). */
+  liveResponseDelayMs = 0;
   port = 0;
   private server: http.Server | null = null;
 
@@ -262,6 +264,7 @@ export class FakeStreamHub {
         if (action === "start" && this.ignoreStart) return send(200, { res: 0, _links: links("live") });
         if (action === "start" && this.startDelayMs > 0) setTimeout(apply, this.startDelayMs);
         else apply();
+        if (this.liveResponseDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, this.liveResponseDelayMs));
         return send(200, { res: 0, _links: links("live") });
       }
       case "/inputs/{id}/live/latency":

@@ -1300,6 +1300,8 @@ export function CatalogPage() {
               error={t("cmd.error.hubUnreachable")}
               sentAt={base - 20_000}
             />
+            <CommandStatusRow label={t("cmd.liveStart")} phase="done_late" error={t("cmd.error.hubTimeout")} sentAt={base - 25_000} />
+            <CommandStatusRow label={t("cmd.recordUnitStart")} phase="sent_unverifiable" sentAt={base - 20_000} />
             <CommandStatusRow label={t("cmd.liveStart")} phase="unverified" sentAt={base - 30_000} />
             <CommandStatusRow label={t("cmd.recordUnitStart")} phase="expired" sentAt={base - 40_000} />
             <CommandStatusRow label={t("cmd.liveStart")} phase="rejected" sentAt={base - 60_000} />

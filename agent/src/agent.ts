@@ -644,7 +644,13 @@ export class Agent {
         this.serverNow(),
       );
       touched ||= outcome.touchedHub;
+      // Start the bounded read immediately, even if reporting the timeout needs a retry.
+      const lateCheck = outcome.checkLate?.();
       await this.complete(command.id, outcome);
+      if (lateCheck) {
+        const late = await lateCheck;
+        if (late) await this.complete(command.id, late);
+      }
     }
     // The new state reaches the app at once, not at the next cycle.
     if (touched) this.pollLoop.trigger();

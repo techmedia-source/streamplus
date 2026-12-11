@@ -22,6 +22,7 @@ import {
 } from "./quality.js";
 import type { HubInput, HubOutput } from "./streamhub.js";
 
+export const CHANNEL_IDLE = 1;
 export const CHANNEL_RUNNING = 2;
 export const CHANNEL_ERROR = 3;
 export const CONNECTION_CONNECTED = 1;

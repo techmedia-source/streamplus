@@ -86,5 +86,19 @@ Fatto (via libera dell'11/12/2026): agents.dry_run e agents.started_at, agent_he
 - Fatto (11/12/2026): i membri leggono agents.revoked_at e agents.registered_at; token_hash e wake_topic restano nascosti.
 - Fatto (11/12/2026): test per ruolo (e2e/pages_by_role.py) con cinque utenti temporanei creati e cancellati dal test stesso (owner, admin, regia, operatore, viewer): 16 pagine per ruolo, nessuna lettura rifiutata; pulizia verificata anche fermando il test a metà. L'elenco delle pagine che falliscono va sempre mandato all'utente prima di correggerle.
 - [x] Destinazione dell'immagine scelta dall'utente: ghcr.io/techmedia-source/streamplus-agent, aggiornata in .github/workflows/agent-image.yml e nel README. AGENT_IMAGE resta da impostare dopo la pubblicazione dell'immagine.
-- [ ] Non provato qui: costruzione dell'immagine Docker (amd64/arm64), flusso GitHub Actions, StreamHub vero. Cinque punti da verificare al primo collegamento sono in agent/README.md.
-- [ ] Conferma dell'utente: record.start / record.stop sull'unità restano "Fatto" senza conferma, perché StreamHub non riporta quello stato; nel Registro il filtro "Fallito" comprende anche i "Non confermato".
+- [ ] Non provato qui: costruzione dell'immagine Docker (amd64/arm64), flusso GitHub Actions, StreamHub vero. Sei punti da verificare al primo collegamento sono in agent/README.md.
+- [ ] Conferma dell'utente: nel Registro il filtro "Fallito" comprende anche i "Non confermato".
+
+## Correzioni prima del tag (11/12/2026)
+- [x] Stop solo già soddisfatto in idle, start solo in running; test degli stati intermedi e sesto punto README.
+- [x] Esito verified:false: “Inviato, non verificabile” in Dirette e catalogo; fase del Registro pronta.
+- [x] Fase del Registro attivata con list_command_log: “Inviato, non verificabile”, anche tardivo; identificativo dell’Agent escluso.
+- [x] Rilettura immediata e limitata dopo timeout; consegna verificata come esito tardivo, senza ripetere l’azione. Quattro funzioni applicate.
+- [x] 56 test Agent e 198 test app superati; catalogo scuro/chiaro con “Inviato, non verificabile” e “Eseguito in ritardo”. Nessun tag creato.
+- [x] Quattro test reali superati: ricevuta immutabile, esito tardivo verificato entro limite, rifiuto oltre limite, rifiuto dell’Agent sostitutivo. Prova con annullamento: confine esatto di 5 minuti accettato, un microsecondo dopo rifiutato; Registro senza identificativo.
+- [x] Sei test sul database reale superati, inclusi completamento normale e percorso dopo watchdog; organizzazioni e account di prova assenti al controllo finale.
+
+- [x] Condizioni esito tardivo: solo Agent destinatario, entro expires_at + 5 minuti, stato “Eseguito in ritardo” con timeout e dettaglio visibili; search_path vuoto e controlli invariati.
+- [x] Agent destinatario registrato in result._agent_id alla consegna; nessuna nuova colonna.
+
+- [x] Verificato sul database reale che completamento normale, timeout e risultato tardivo non cancellino o cambino l’Agent destinatario; identificativo escluso dal Registro.

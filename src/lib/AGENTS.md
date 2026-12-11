@@ -35,3 +35,10 @@
 - `agent_from_token` reads the caller address from `x-agent-ip` only when the request carries the service role key (the `agent-preview` Edge Function), otherwise from `x-forwarded-for`. Why: wrong tokens are counted per Agent address, not against Supabase's servers.
 - Every command error code has a sentence in `COMMAND_ERROR_KEYS` (`command-text.ts`), Italian and English; screens show `commandErrorKey` (unknown code: `cmd.error.unknown`), never the code. A failure with error `unverified` is the phase `unverified` (`commandPhase`), amber, never done. Why: owner's rule.
 - An Agent in test mode (`agents.dry_run`, read with `hubDryRun`) leaves command controls visible but disabled with `DryRunNotice`; the database refuses with `agent_dry_run` (`private.hub_dry_run`). Why: nothing stays queued, and the person sees why.
+
+- A done command with `result.verified === false` has display phase `sent_unverifiable`; live command reads and Realtime patches include `result`, and the log supplies the same display phase while keeping the done filter. Why: sent is not confirmed.
+
+- Verified late successes are `done_late` in live controls and the log; keep the original error visible, read and patch `late_result` in Dirette and Regia. Why: operators must see both the changed effect and the original timeout.
+
+- `agent_fetch_commands` stamps the receiving Agent into `commands.result._agent_id`; `agent_complete_command` preserves it even for null results or forged ids, and `commands_before_update` freezes it. Late outcomes require that same Agent within `expires_at + 5 minutes`; timeout recovery requires verified done. `list_command_log` never returns receipt metadata. Why: replacements must not claim prior commands, and timeout history stays visible.
+- `src/test/agent-late-boundaries.sql` tests exact database-clock boundaries and log secrecy with a final P0002 exception that rolls back all fixtures; the targeted HTTP acceptance tests check receipt preservation, expiry and replacement Agents. Why: tests must not leave users or business data behind.

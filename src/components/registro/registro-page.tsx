@@ -17,6 +17,7 @@ import {
   LOG_PHASES,
   LOG_SEARCH_MAX,
   logFileName,
+  logCommandPhase,
   logSearch,
   toCsv,
   type LogFilters,
@@ -35,7 +36,7 @@ import {
   lateResultKey,
   ORG_EVENT,
 } from "@/lib/command-text";
-import { COMMAND_UNVERIFIED, type CommandPhase } from "@/lib/commands";
+import { type CommandPhase } from "@/lib/commands";
 import { deliverFile } from "@/lib/downloads";
 import { errorKey } from "@/lib/errors";
 import { inputName } from "@/lib/inputs";
@@ -61,6 +62,8 @@ const phaseLabel = {
   expired: "cmd.phase.expired",
   rejected: "cmd.phase.rejected",
   unverified: "cmd.phase.unverified",
+  sent_unverifiable: "cmd.phase.sentUnverifiable",
+  done_late: "cmd.phase.doneLate",
 } as const satisfies Record<CommandPhase, string>;
 
 export function RegistroPage() {
@@ -204,11 +207,7 @@ function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, 
     const lateError = errorText(row.late_error);
     return lateError ? `${outcome} · ${lateError}` : outcome;
   };
-  // The database files "not confirmed" under failed (its filter too): told apart here.
-  const phaseOf = (row: LogRow): CommandPhase => {
-    if (row.phase === "failed" && row.error === COMMAND_UNVERIFIED) return "unverified";
-    return isLogPhase(row.phase) ? row.phase : "queued";
-  };
+  const phaseOf = logCommandPhase;
 
   const entries: LogEntry[] = rows.map((row) => ({
     id: row.id,

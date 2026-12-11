@@ -1,7 +1,7 @@
 import { COMMAND_ERROR, LIMITS, type Command, type Esito, type JsonValue } from "./contract.js";
 import type { Logger } from "./log.js";
 import { ShapeError } from "./shapes.js";
-import { CHANNEL_RUNNING, OUTPUT_PLAYING } from "./state.js";
+import { CHANNEL_IDLE, CHANNEL_RUNNING, OUTPUT_PLAYING } from "./state.js";
 import { HubError, type ActionResult, type HubInput, type HubOutput, type StreamHubClient } from "./streamhub.js";
 
 export interface Outcome {
@@ -10,6 +10,8 @@ export interface Outcome {
   error: string | null;
   /** A changing call reached StreamHub: the state must be read again at once. */
   touchedHub: boolean;
+  /** Read once after reporting the timeout; never repeat the changing action. */
+  checkLate?: () => Promise<Outcome | null>;
 }
 
 export interface ExecutorOptions {
@@ -55,6 +57,13 @@ interface Plan {
   act: () => Promise<ActionResult>;
 }
 
+interface RunState {
+  abandoned: boolean;
+  touched: boolean;
+  plan: Plan | null;
+  answer: ActionResult | null;
+}
+
 type Handler = (context: Context) => Promise<Plan> | Plan;
 
 const integerParam = (command: Command, name: string): number => {
@@ -86,7 +95,7 @@ export const HANDLERS: Record<string, Handler> = {
     act: () => hub.liveAction(input.index, "start"),
   }),
   "live.stop": ({ hub, input, readInput }) => ({
-    satisfied: async () => (await readInput()).channelStatus !== CHANNEL_RUNNING,
+    satisfied: async () => (await readInput()).channelStatus === CHANNEL_IDLE,
     act: () => hub.liveAction(input.index, "stop"),
   }),
   "live.eject": ({ hub, input, readInput }) => ({
@@ -170,7 +179,7 @@ export class CommandExecutor {
     } else if (this.options.dryRun) {
       outcome = failed(COMMAND_ERROR.dryRun);
     } else {
-      const state = { abandoned: false, touched: false };
+      const state: RunState = { abandoned: false, touched: false, plan: null, answer: null };
       let timer: NodeJS.Timeout | undefined;
       const timeout = new Promise<Outcome>((resolve) => {
         timer = setTimeout(() => {
@@ -180,6 +189,9 @@ export class CommandExecutor {
       });
       outcome = await Promise.race([this.run(command, handler, started, state), timeout]);
       clearTimeout(timer);
+      if (outcome.error === COMMAND_ERROR.hubTimeout && state.touched && state.plan?.satisfied) {
+        outcome.checkLate = () => this.checkLate(state, started);
+      }
     }
     this.log.info("comando chiuso", {
       command_id: command.id,
@@ -191,11 +203,32 @@ export class CommandExecutor {
     return outcome;
   }
 
+  private async checkLate(state: RunState, started: number): Promise<Outcome | null> {
+    const satisfied = state.plan?.satisfied;
+    if (!satisfied) return null;
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const confirmed = await Promise.race([
+        satisfied().catch(() => false),
+        new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), this.options.verifyMs); }),
+      ]);
+      if (!confirmed) return null;
+      return {
+        status: "done", error: null, touchedHub: true,
+        result: {
+          hub_status_code: state.answer?.status ?? 0,
+          hub_response: state.answer ? fitResponse(state.answer.body) : { observed_after_timeout: true },
+          verified: true, duration_ms: Date.now() - started,
+        },
+      };
+    } finally { clearTimeout(timer); }
+  }
+
   private async run(
     command: Command,
     handler: Handler,
     started: number,
-    state: { abandoned: boolean; touched: boolean },
+    state: RunState,
   ): Promise<Outcome> {
     const esito = (code: number, body: JsonValue, verified: boolean): Esito => ({
       hub_status_code: code,
@@ -215,6 +248,7 @@ export class CommandExecutor {
       const input = await readInput();
       const plan = await handler({ hub: this.hub, command, input, readInput });
 
+      state.plan = plan;
       if (plan.satisfied && (await plan.satisfied())) {
         return { status: "done", result: esito(0, { already_satisfied: true }, true), error: null, touchedHub: false };
       }
@@ -222,6 +256,7 @@ export class CommandExecutor {
 
       state.touched = true;
       const answer = await plan.act();
+      state.answer = answer;
 
       let verified = false;
       if (plan.satisfied) {
@@ -254,7 +289,7 @@ export class CommandExecutor {
       if (error instanceof Failure) return { status: "failed", result: error.result, error: error.code, touchedHub };
       if (error instanceof HubError) {
         if (error.kind === "unreachable" || error.kind === "timeout") {
-          return { status: "failed", result: null, error: COMMAND_ERROR.hubUnreachable, touchedHub };
+          return { status: "failed", result: null, error: error.kind === "timeout" ? COMMAND_ERROR.hubTimeout : COMMAND_ERROR.hubUnreachable, touchedHub };
         }
         if (error.kind === "auth") return { status: "failed", result: null, error: COMMAND_ERROR.hubAuthError, touchedHub };
         if (error.kind === "dry_run") return { status: "failed", result: null, error: COMMAND_ERROR.dryRun, touchedHub: false };

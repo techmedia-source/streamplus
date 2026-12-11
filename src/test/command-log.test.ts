@@ -7,10 +7,11 @@ import {
   LOG_EXPORT_MAX_ROWS,
   LOG_PAGE_SIZE,
   logFileName,
+  logCommandPhase,
   logRange,
   toCsv,
 } from "@/lib/command-log";
-import { commandLabelKey } from "@/lib/command-text";
+import { commandLabelKey, lateResultKey } from "@/lib/command-text";
 import { COMMAND } from "@/contracts/agent-contract";
 import { commandLogScope, ORG_ROLES } from "@/lib/roles";
 
@@ -37,6 +38,14 @@ describe("Log period", () => {
 });
 
 describe("Log values", () => {
+  it("keeps sent-but-unverifiable distinct on screen and in CSV, including late outcomes", () => {
+    expect(logCommandPhase({ phase: "sent_unverifiable", error: null })).toBe("sent_unverifiable");
+    expect(logCommandPhase({ phase: "done", error: null })).toBe("done");
+    expect(logCommandPhase({ phase: "failed", error: "unverified" })).toBe("unverified");
+    expect(lateResultKey("sent_unverifiable")).toBe("cmd.late.sentUnverifiable");
+    expect(logCommandPhase({ phase: "failed", error: "hub_timeout", late_status: "done" })).toBe("done_late");
+    expect(lateResultKey("done")).toBe("cmd.late.done");
+  });
   it("shows the duration in milliseconds under a second, in seconds above", () => {
     expect(formatDuration(820, "it-IT")).toBe("820 ms");
     expect(formatDuration(1500, "it-IT")).toBe("1,5 s");
