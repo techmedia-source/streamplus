@@ -114,7 +114,10 @@ Fatto (via libera dell'11/12/2026): agents.dry_run e agents.started_at, agent_he
 - [x] Pubblicazione dell’app richiesta con la configurazione aggiornata; scansione senza criticità e 16 test di installazione superati. Il completamento della distribuzione e la procedura con account vero non sono stati verificati.
 
 ## Sezione Mappa (prompt 9, approvata 11/12/2026)
-- [ ] Database: tabella input_positions (ultima posizione, regole per ruolo, tempo reale), agent_sync_state e simulatore aggiornati, inputs.lat/lon tolte.
-- [ ] Sezione Mappa con MapLibre e Stadia Maps: indicatori per stato, dettaglio nel pannello destro, "Unità senza posizione", ricentra, foglio su telefono.
-- [ ] Test: regole pure, casi per ruolo con utenti temporanei, voci nel catalogo.
+- [x] Database: tabella input_positions (ultima posizione, regole per ruolo, tempo reale), agent_sync_state e simulatore aggiornati, inputs.lat/lon tolte.
+- [x] Sezione Mappa con MapLibre e Stadia Maps: indicatori per stato, dettaglio nel pannello destro, "Unità senza posizione", ricentra, foglio su telefono.
+- [x] Test: regole pure, casi per ruolo con utenti temporanei, voci nel catalogo.
 - [ ] Utente: account Stadia Maps con i domini autorizzati (sito e anteprima).
+
+- [x] Mappa: 205 test app e 80 aperture per ruolo superati, nessuna lettura rifiutata; posizioni filtrate con sessioni vere, ingresso scollegato e dato vecchio nell’elenco; tocco indicatore e dettaglio desktop, foglio e dettaglio telefono verificati. Account e organizzazioni temporanei cancellati.
+- [ ] Non verificato: sfondo geografico completo di Stadia Maps nel browser e domini autorizzati; apparato vero e perdita GPS. Nessuna modifica all’Agent.
