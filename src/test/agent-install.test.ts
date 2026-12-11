@@ -43,7 +43,7 @@ describe("Install command", () => {
 
   it("carries the publishable key and runs the container read-only, without added privileges", () => {
     expect(command).toContain("STREAMPLUS_KEY=sb_publishable_abc");
-    expect(command).toContain("--read-only --cap-drop ALL --security-opt no-new-privileges");
+    expect(command).toContain("--read-only --tmpfs /tmp:rw,size=16m --cap-drop ALL --security-opt no-new-privileges");
     // Test mode is the Agent's default: the command never switches commands on.
     expect(command).not.toContain("STREAMPLUS_DRY_RUN");
   });

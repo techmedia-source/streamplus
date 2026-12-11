@@ -80,8 +80,8 @@ export function dockerRunCommand({
     `-e ${AGENT_ENV.backendKey}=${backendKey}`,
     `-e ${AGENT_ENV.enrollToken}=${token}`,
     "-v streamplus-agent:/data",
-    // Read-only file system except /data, no added privileges: the Agent needs neither.
-    "--read-only --cap-drop ALL --security-opt no-new-privileges",
+    // Read-only file system except /data and a small in-memory /tmp; no added privileges.
+    "--read-only --tmpfs /tmp:rw,size=16m --cap-drop ALL --security-opt no-new-privileges",
     "--restart unless-stopped",
     image,
   ].join(" \\\n  ");

@@ -173,6 +173,8 @@ describe("contratto", () => {
     const paths = Object.values(ENDPOINTS).map((endpoint) => `${endpoint.method} ${endpoint.path}`);
     expect(paths).not.toContain("POST /config");
     expect(paths.some((path) => path.includes("restartService") || path.includes("/config/"))).toBe(false);
+    // forward.* and files.list are not executed: their endpoints are not even declared.
+    expect(paths.some((path) => path.includes("/forward") || path.includes("/files"))).toBe(false);
     expect(Object.values(ENDPOINTS).filter((endpoint) => endpoint.method === "POST").every((endpoint) => endpoint.mutating)).toBe(true);
   });
 });

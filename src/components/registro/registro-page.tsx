@@ -35,7 +35,7 @@ import {
   lateResultKey,
   ORG_EVENT,
 } from "@/lib/command-text";
-import type { CommandStatus } from "@/lib/commands";
+import { COMMAND_UNVERIFIED, type CommandPhase } from "@/lib/commands";
 import { deliverFile } from "@/lib/downloads";
 import { errorKey } from "@/lib/errors";
 import { inputName } from "@/lib/inputs";
@@ -60,7 +60,8 @@ const phaseLabel = {
   failed: "cmd.phase.failed",
   expired: "cmd.phase.expired",
   rejected: "cmd.phase.rejected",
-} as const satisfies Record<CommandStatus, string>;
+  unverified: "cmd.phase.unverified",
+} as const satisfies Record<CommandPhase, string>;
 
 export function RegistroPage() {
   const { t } = useI18n();
@@ -194,15 +195,20 @@ function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, 
   };
   const errorText = (error: string | null) => {
     const key = commandErrorKey(error);
-    return key ? t(key) : error;
+    return key ? t(key) : null;
   };
   const lateText = (row: LogRow): string | null => {
     const key = lateResultKey(row.late_status);
     if (!key) return null;
     const outcome = t(key);
-    return row.late_error ? `${outcome} · ${row.late_error}` : outcome;
+    const lateError = errorText(row.late_error);
+    return lateError ? `${outcome} · ${lateError}` : outcome;
   };
-  const phaseOf = (row: LogRow): CommandStatus => (isLogPhase(row.phase) ? row.phase : "queued");
+  // The database files "not confirmed" under failed (its filter too): told apart here.
+  const phaseOf = (row: LogRow): CommandPhase => {
+    if (row.phase === "failed" && row.error === COMMAND_UNVERIFIED) return "unverified";
+    return isLogPhase(row.phase) ? row.phase : "queued";
+  };
 
   const entries: LogEntry[] = rows.map((row) => ({
     id: row.id,

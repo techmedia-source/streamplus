@@ -14,6 +14,7 @@ import {
   CommandLogList,
   CommandSnippet,
   CommandStatusRow,
+  DryRunNotice,
   CommandToast,
   ConfirmSheet,
   ConfirmSheetBody,
@@ -1296,12 +1297,23 @@ export function CatalogPage() {
             <CommandStatusRow
               label={t("cmd.liveStop")}
               phase="failed"
-              error="StreamHub did not answer"
+              error={t("cmd.error.hubUnreachable")}
               sentAt={base - 20_000}
             />
+            <CommandStatusRow label={t("cmd.liveStart")} phase="unverified" sentAt={base - 30_000} />
             <CommandStatusRow label={t("cmd.recordUnitStart")} phase="expired" sentAt={base - 40_000} />
             <CommandStatusRow label={t("cmd.liveStart")} phase="rejected" sentAt={base - 60_000} />
           </ul>
+        </Showcase>
+
+        <Showcase title="DryRunNotice" description={t("catalog.dryRun.desc")}>
+          <div className="grid max-w-100 gap-3">
+            <div>
+              <DryRunNotice variant="label" />
+            </div>
+            <DryRunNotice />
+            <CommandButton label={t("cmd.liveStart")} icon={Play} tone="primary" disabled onPress={() => {}} />
+          </div>
         </Showcase>
 
         <Showcase title="ParamSlider" description={t("catalog.paramSlider.desc")}>

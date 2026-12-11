@@ -1,5 +1,5 @@
 import { useI18n } from "@/i18n";
-import type { CommandStatus } from "@/lib/commands";
+import type { CommandPhase } from "@/lib/commands";
 import { cn } from "@/lib/utils";
 
 import { CommandPhaseBadge } from "./command-status";
@@ -14,7 +14,7 @@ export interface LogEntry {
   command: string;
   /** Parameters in words, e.g. "→ SDI 1"; null when the command has none. */
   params: string | null;
-  phase: CommandStatus;
+  phase: CommandPhase;
   /** Error reported by the Agent when the command failed. */
   error: string | null;
   duration: string | null;

@@ -409,6 +409,70 @@ describe.skipIf(!enabled)("Agent interface v1: acceptance on the real project", 
     expect(await agent(tok.a, AGENT_RPC.reportEvent, { _event: "agent.offline", _payload: {} })).toEqual({ ok: false, error: "invalid_event" });
   });
 
+  it("test mode: the heartbeat stores dry_run and started_at, and the database refuses commands with agent_dry_run", async () => {
+    const beat = (extra: Json) =>
+      agent(tok.b, AGENT_RPC.heartbeat, { agent_version: "acc", hub_status: "ok", hub_last_error: null, hub_info: null, ...extra });
+    const started = "2026-12-11T08:00:00.000Z";
+    expect((await beat({ dry_run: true, started_at: started }))["ok"]).toBe(true);
+    const stored = await must<Json>(admin.from("agents").select("dry_run, started_at").eq("streamhub_id", hub.b).single());
+    expect(stored["dry_run"]).toBe(true);
+    expect(new Date(String(stored["started_at"])).toISOString()).toBe(started);
+
+    // Nothing stays queued: the command is refused when it is sent.
+    const before = await must<unknown[]>(admin.from("commands").select("id").eq("streamhub_id", hub.b));
+    const refused = await admin.from("commands").insert({ org_id: org.b, streamhub_id: hub.b, input_id: ids.b["b1"], type: "live.start" });
+    expect(refused.error?.message).toBe("agent_dry_run");
+    expect(await must<unknown[]>(admin.from("commands").select("id").eq("streamhub_id", hub.b))).toHaveLength(before.length);
+    // A wrong type is refused and changes nothing; a heartbeat without the fields keeps them.
+    expect(await beat({ dry_run: "yes" })).toEqual({ ok: false, error: "invalid_payload" });
+    expect(await beat({ started_at: "not a date" })).toEqual({ ok: false, error: "invalid_payload" });
+    expect(await beat({ started_at: 12 })).toEqual({ ok: false, error: "invalid_payload" });
+    expect((await beat({}))["ok"]).toBe(true);
+    expect((await must<Json>(admin.from("agents").select("dry_run").eq("streamhub_id", hub.b).single()))["dry_run"]).toBe(true);
+
+    // Commands on: the same command is accepted.
+    expect((await beat({ dry_run: false }))["ok"]).toBe(true);
+    const accepted = await newCommand(org.b, hub.b, ids.b["b1"] ?? null);
+    expect((await commandRow(accepted))["status"]).toBe("queued");
+    await agent(tok.b, AGENT_RPC.fetchCommands, { max: 50 });
+  });
+
+  it("diagnostic events: stored without an alert, with no URL, query or key in them", async () => {
+    const report = (event: string, payload: Json, inputId?: string) =>
+      agent(tok.b, AGENT_RPC.reportEvent, { _event: event, _payload: payload, ...(inputId ? { _input: inputId } : {}) });
+    const shape = { endpoint: "/inputs/{id}/live/info", field: "liveInfo.delay", expected: "number", got: "string" };
+    const ok = await report("hub.unexpected_response", { ...shape, extra: "https://10.0.0.5/secret" });
+    expect(ok).toMatchObject({ ok: true, alert_id: null });
+    const row = await must<Json>(admin.from("agent_events").select("event, payload, input_id").eq("id", ok["event_id"]).single());
+    // Only the four fields are kept (plus the StreamHub id the database adds).
+    expect(row).toEqual({ event: "hub.unexpected_response", input_id: null, payload: { ...shape, streamhub_id: hub.b } });
+
+    for (const bad of [
+      { ...shape, endpoint: "/inputs?api_key=abc" },
+      { ...shape, endpoint: "https://10.0.0.5/inputs" },
+      { ...shape, field: "api_key" },
+      { ...shape, endpoint: "/".padEnd(81, "x") },
+      { ...shape, got: 12 },
+      { endpoint: "/inputs" },
+    ]) {
+      expect(await report("hub.unexpected_response", bad), JSON.stringify(bad)).toEqual({ ok: false, error: "invalid_payload" });
+    }
+
+    const dropped = await report("agent.events_dropped", { count: 7, note: "x" });
+    expect(dropped).toMatchObject({ ok: true, alert_id: null });
+    const stored = await must<Json>(admin.from("agent_events").select("payload").eq("id", dropped["event_id"]).single());
+    expect(stored["payload"]).toEqual({ count: 7, streamhub_id: hub.b });
+    for (const bad of [{ count: "7" }, { count: 0 }, { count: 1.5 }, {}]) {
+      expect(await report("agent.events_dropped", bad), JSON.stringify(bad)).toEqual({ ok: false, error: "invalid_payload" });
+    }
+    // Neither event concerns one input.
+    expect(await report("agent.events_dropped", { count: 1 }, ids.b["b1"])).toEqual({ ok: false, error: "invalid_payload" });
+    const alerts = await must<unknown[]>(
+      admin.from("alerts").select("id").eq("org_id", org.b).in("event", ["hub.unexpected_response", "agent.events_dropped"]),
+    );
+    expect(alerts).toEqual([]);
+  });
+
   it("a full snapshot without an output marks it not present, keeps its name and refuses commands to it", async () => {
     const outputs = [
       { kind: "sdi", hub_key: "1", name: "SDI 1", status: 2, input_uid: "a1", lockstate: false },

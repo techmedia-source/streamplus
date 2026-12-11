@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # StreamPlus Agent — multi-stage build, for linux/amd64 and linux/arm64.
 
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -9,7 +9,7 @@ COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
-FROM node:20-alpine
+FROM node:24-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 # /data holds the permanent token (agent.json, 600): it is the only writable path.

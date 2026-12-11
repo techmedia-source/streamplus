@@ -54,7 +54,8 @@ describe("organization deletion", () => {
 describe("commands with no result", () => {
   it("names the error the database writes after 60 seconds", () => {
     expect(commandErrorKey(AGENT_NO_RESULT)).toBe("cmd.error.noResult");
-    expect(commandErrorKey("StreamHub did not answer")).toBeUndefined();
+    // An error the app does not know is told in words too, never shown as written.
+    expect(commandErrorKey("StreamHub did not answer")).toBe("cmd.error.unknown");
     expect(commandErrorKey(null)).toBeUndefined();
   });
 

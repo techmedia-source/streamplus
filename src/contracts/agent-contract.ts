@@ -448,6 +448,13 @@ export const AGENT_REPORT_EVENT_RPC = "agent_report_event";
 
 /** Events the Agent may report; `agent.offline` and `command.no_response` come from the database. */
 export const AGENT_EVENT_TYPES = ["live.dropped", "unit.disconnected", "loss.high", "output.error"] as const;
+/**
+ * Diagnostics of the Agent, recorded without opening an alert. `hub.unexpected_response`:
+ * `{ endpoint, field, expected, got }`, where `endpoint` is the generic path (at most 80
+ * characters; refused with `invalid_payload` when it holds `?`, `://` or `api_key`).
+ * `agent.events_dropped`: `{ count }`.
+ */
+export const AGENT_DIAGNOSTIC_EVENT_TYPES = ["hub.unexpected_response", "agent.events_dropped"] as const;
 export type AgentEventType = (typeof AGENT_EVENT_TYPES)[number];
 
 /** Frequency limits of `agent_report_event`, per minute. To be tuned in the pilot. */
@@ -587,6 +594,10 @@ export interface HeartbeatRequest {
   hub_status: HubStatus;
   hub_last_error: string | null;
   hub_info: HubInfo | null;
+  /** The Agent executes no command: the database refuses commands for its StreamHub (`agent_dry_run`). */
+  dry_run?: boolean;
+  /** When this Agent process started, ISO 8601. */
+  started_at?: string;
 }
 
 export interface AgentConfig {
@@ -746,6 +757,21 @@ export const COMMAND_ERROR = {
   hubAuthError: "hub_auth_error",
   /** The input's `uid` is no longer in GET /inputs: never executed on another input. */
   inputNotFound: "input_not_found",
+  /** The output is no longer in GET /outputs. */
+  outputNotFound: "output_not_found",
+  invalidParams: "invalid_params",
+  /** A type the Agent does not execute: `mojo.*`, `forward.*`, `files.list`, `route.ndi`. */
+  unsupportedType: "unsupported_type",
+  /** Received after its `expires_at`. */
+  commandExpired: "command_expired",
+  /** The Agent runs in test mode. */
+  dryRun: "dry_run",
+  /** StreamHub answered with an error. */
+  hubError: "hub_error",
+  /** No conclusion within 45 seconds. */
+  hubTimeout: "hub_timeout",
+  /** StreamHub accepted the call but its state did not confirm it within 10 s: not a success. */
+  unverified: "unverified",
 } as const;
 
 /**

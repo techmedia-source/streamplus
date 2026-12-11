@@ -16,7 +16,10 @@ export interface ExecutorOptions {
   dryRun: boolean;
   /** A command that takes longer than this ends with `hub_timeout`. */
   timeoutMs: number;
-  /** After StreamHub accepted the call, the state is read again for this long. */
+  /**
+   * After StreamHub accepted the call, the state is read again for this long; with no
+   * confirmation by then the command is closed as failed with `unverified`.
+   */
   verifyMs: number;
   verifyPollMs: number;
   /** A command is not started this long after its `expires_at`. */
@@ -60,13 +63,6 @@ const integerParam = (command: Command, name: string): number => {
   return Math.round(value);
 };
 
-const textParam = (command: Command, name: string, required: boolean): string | null => {
-  const value = command.params[name];
-  if (typeof value === "string" && value.trim() !== "") return value;
-  if (required) throw new Failure(COMMAND_ERROR.invalidParams);
-  return null;
-};
-
 const carries = (output: HubOutput, input: HubInput): boolean =>
   output.status === OUTPUT_PLAYING &&
   output.inputRefs.some((reference) => reference === input.uid || (input.name !== null && reference === input.name));
@@ -80,8 +76,9 @@ async function findOutput(context: Context, kind: "sdi" | "ip"): Promise<HubOutp
 }
 
 /**
- * The command types the Agent executes. Any other type, `mojo.*` and `route.ndi` included, is
- * closed with `unsupported_type` without a single call to StreamHub.
+ * The command types the Agent executes. Any other type is closed with `unsupported_type` without
+ * a single call to StreamHub: `mojo.*`, `forward.*`, `files.list` (the document defines no
+ * parameters for them yet) and `route.ndi` included. No parameter is ever made up here.
  */
 export const HANDLERS: Record<string, Handler> = {
   "live.start": ({ hub, input, readInput }) => ({
@@ -139,19 +136,7 @@ export const HANDLERS: Record<string, Handler> = {
       act: () => context.hub.playIPStream(context.input.index, name, "enable"),
     };
   },
-  "files.list": ({ hub, input, command }) => ({
-    satisfied: null,
-    act: () => hub.files(input.index, textParam(command, "path", false)),
-  }),
-  "forward.start": ({ hub, input, command }) => {
-    const path = textParam(command, "path", true) as string;
-    return { satisfied: null, act: () => hub.forwardStart(input.index, path) };
-  },
-  "forward.stop": ({ hub, input }) => ({ satisfied: null, act: () => hub.forwardStop(input.index) }),
 };
-
-/** `files.list` reads only; every other handled type changes something. */
-const READ_ONLY_TYPES = new Set(["files.list"]);
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -235,7 +220,7 @@ export class CommandExecutor {
       }
       if (state.abandoned) return { status: "failed", result: null, error: COMMAND_ERROR.hubTimeout, touchedHub: false };
 
-      state.touched = !READ_ONLY_TYPES.has(command.type);
+      state.touched = true;
       const answer = await plan.act();
 
       let verified = false;
@@ -254,7 +239,16 @@ export class CommandExecutor {
           await sleep(this.options.verifyPollMs);
         }
       }
-      return { status: "done", result: esito(answer.status, answer.body, verified), error: null, touchedHub: state.touched };
+      // StreamHub accepted the call but its state never showed the change: not a success.
+      if (plan.satisfied && !verified) {
+        return {
+          status: "failed",
+          result: esito(answer.status, answer.body, false),
+          error: COMMAND_ERROR.unverified,
+          touchedHub: true,
+        };
+      }
+      return { status: "done", result: esito(answer.status, answer.body, verified), error: null, touchedHub: true };
     } catch (error) {
       const touchedHub = state.touched;
       if (error instanceof Failure) return { status: "failed", result: error.result, error: error.code, touchedHub };

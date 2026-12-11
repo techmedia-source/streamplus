@@ -23,8 +23,6 @@ export const ENDPOINTS = {
   linkStats: { method: "GET", path: "/inputs/{id}/linkStats", mutating: false },
   streamStats: { method: "GET", path: "/inputs/{id}/streamStats", mutating: false },
   preview: { method: "GET", path: "/inputs/{id}/preview", mutating: false },
-  files: { method: "GET", path: "/inputs/{id}/files", mutating: false },
-  filesPath: { method: "GET", path: "/inputs/{id}/files/{filePath}", mutating: false },
   liveAction: { method: "GET", path: "/inputs/{id}/live/{action}", mutating: true },
   liveLatency: { method: "POST", path: "/inputs/{id}/live/latency", mutating: true },
   liveBitrate: { method: "POST", path: "/inputs/{id}/live/bitrate", mutating: true },
@@ -32,8 +30,6 @@ export const ENDPOINTS = {
   hubRecord: { method: "GET", path: "/inputs/{id}/streamhubRecord/{action}", mutating: true },
   playStream: { method: "GET", path: "/inputs/{id}/playStream/{output}/{action}", mutating: true },
   playIPStream: { method: "GET", path: "/inputs/{id}/playIPStream/{output}/{action}", mutating: true },
-  forwardStart: { method: "GET", path: "/inputs/{id}/forward/start/{filePath}", mutating: true },
-  forwardStop: { method: "GET", path: "/inputs/{id}/forward/stop", mutating: true },
 } as const satisfies Record<string, { method: "GET" | "POST"; path: string; mutating: boolean }>;
 export type EndpointName = keyof typeof ENDPOINTS;
 
@@ -440,16 +436,6 @@ export class StreamHubClient {
     return { jpeg: new Uint8Array(Buffer.from(text, "base64")), audioLevels };
   }
 
-  /** GET /inputs/{id}/files or /files/{filePath}: the answer as StreamHub gives it. */
-  async files(index: number, filePath: string | null): Promise<ActionResult> {
-    const call = filePath ? await this.call("filesPath", { id: index, filePath }) : await this.call("files", { id: index });
-    const result = { status: call.status, body: (call.json ?? null) as JsonValue };
-    if (call.status < 200 || call.status >= 300) {
-      throw new HubError("http", call.endpoint, `risposta ${call.status}`, call.status, result.body);
-    }
-    return result;
-  }
-
   liveAction(index: number, action: "start" | "stop" | "eject"): Promise<ActionResult> {
     return this.act("liveAction", { id: index, action });
   }
@@ -472,11 +458,5 @@ export class StreamHubClient {
   /** `output`: name of the IP output. */
   playIPStream(index: number, output: string, action: "enable" | "disable"): Promise<ActionResult> {
     return this.act("playIPStream", { id: index, output, action });
-  }
-  forwardStart(index: number, filePath: string): Promise<ActionResult> {
-    return this.act("forwardStart", { id: index, filePath });
-  }
-  forwardStop(index: number): Promise<ActionResult> {
-    return this.act("forwardStop", { id: index });
   }
 }

@@ -19,7 +19,7 @@ import { toast } from "sonner";
 
 import { useAccess } from "@/components/account/access-context";
 import { ActionButton, FormError, Panel, TextField } from "@/components/account/fields";
-import { ConfirmSheet } from "@/components/streamplus";
+import { ConfirmSheet, DryRunNotice } from "@/components/streamplus";
 import { useI18n, type MessageKey } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -187,11 +187,16 @@ function Hubs({ orgId }: { orgId: string }) {
                       <p className="text-sm break-words text-text-muted">{hub.location}</p>
                     ) : null}
                   </div>
-                  {hub.is_simulated ? (
-                    <span className="shrink-0 rounded-full border border-line-strong px-3 py-1 text-xs font-semibold">
-                      {t("hubs.simulated")}
-                    </span>
-                  ) : null}
+                  <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                    {agent && agent.revoked_at === null && agent.dry_run === true ? (
+                      <DryRunNotice variant="label" />
+                    ) : null}
+                    {hub.is_simulated ? (
+                      <span className="shrink-0 rounded-full border border-line-strong px-3 py-1 text-xs font-semibold">
+                        {t("hubs.simulated")}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
 
                 <p className="flex items-start gap-2 text-sm font-semibold">
@@ -213,6 +218,12 @@ function Hubs({ orgId }: { orgId: string }) {
                     <dd className="tabular-nums">{dateTime(agent?.last_seen_at ?? null)}</dd>
                   </div>
                 </dl>
+
+                {agent && agent.revoked_at === null && agent.dry_run === true ? (
+                  <p data-dry-run-help={hub.id} className="text-sm text-text-muted">
+                    {t("dryRun.help")}
+                  </p>
+                ) : null}
 
                 {agent && agent.revoked_at === null && hubReadOnly(hub) ? (
                   <div

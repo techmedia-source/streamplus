@@ -4,7 +4,9 @@
   "private": true,
   "description": "StreamPlus Agent: reads a Haivision StreamHub and talks to StreamPlus. Outgoing connections only.",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=24"
+  },
   "main": "dist/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -18,7 +20,7 @@
     "ws": "^8.18.0"
   },
   "devDependencies": {
-    "@types/node": "^20.17.0",
+    "@types/node": "^24.19.5",
     "@types/ws": "^8.5.13",
     "typescript": "^5.7.0",
     "vitest": "^2.1.8"

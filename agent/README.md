@@ -40,7 +40,7 @@ docker run -d --name streamplus-agent \
   -e STREAMPLUS_KEY=<chiave pubblica di StreamPlus> \
   -e STREAMPLUS_ENROLL_TOKEN=<token monouso> \
   -v streamplus-agent:/data \
-  --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --read-only --tmpfs /tmp:rw,size=16m --cap-drop ALL --security-opt no-new-privileges \
   --restart unless-stopped \
   ghcr.io/ORGANIZZAZIONE/streamplus-agent:1
 ```
@@ -112,7 +112,7 @@ docker run -d --name streamplus-agent \
   -e STREAMPLUS_URL=… -e STREAMPLUS_KEY=… \
   -e STREAMPLUS_DRY_RUN=0 \
   -v streamplus-agent:/data \
-  --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --read-only --tmpfs /tmp:rw,size=16m --cap-drop ALL --security-opt no-new-privileges \
   --restart unless-stopped \
   ghcr.io/ORGANIZZAZIONE/streamplus-agent:1
 ```
@@ -196,7 +196,6 @@ dell'`uid` in `GET /inputs`.
 | `GET /inputs/{id}/linkStats` | a ogni ciclo per ingresso collegato | `links_stats[]`: `name` (obbligatorio), `itf_name`, `rx_bitrate`, `tx_bitrate`, `rtt`, `owdR`, `rx_percent_lost`, `rx_lost_nb_packets`, `tx_percent_lost`, `tx_lost_nb_packets`, `recv_packets`, `recv_bytes`, `send_packets`, `send_bytes` |
 | `GET /inputs/{id}/streamStats` | a ogni ciclo per ingresso collegato | gruppi `ip`, `video`, `audio`, `mpegts-down`, `mpegts-up`: `name`, `rx_bitrate`, `rx_fec_bitrate`, `rx_fec_corrected`, `rx_fec_corr_percent`, `rx_packets`, `rx_bytes`, `rx_drop_packets`, `rx_lost_packets`, `rx_retrans_packets`, `tx_bitrate`, `tx_packets`, `tx_bytes`, `tx_drop_packets`, `tx_lost_packets`, `tx_retrans_packets`. La perdita residua usa `rx_packets` e `rx_lost_packets` del gruppo `ip` |
 | `GET /inputs/{id}/preview` | ogni 5 s per ingresso collegato, ogni secondo se guardato | `thumbnail` (JPEG in base64, obbligatorio), `audioLevels[]`: `peak`, `decay` |
-| `GET /inputs/{id}/files` e `GET /inputs/{id}/files/{filePath}` | solo per il comando `files.list` | la risposta intera, restituita nell'esito |
 
 `404` su un endpoint di un ingresso significa "ingresso non collegato" e non è un errore.
 
@@ -209,22 +208,46 @@ dell'`uid` in `GET /inputs`.
 | `live.eject` | `GET /inputs/{id}/live/eject` | — | `connectionStatus = 0` |
 | `live.set_latency` | `POST /inputs/{id}/live/latency` | corpo `{ "value": ms }` | `liveInfo.delay` |
 | `live.set_bitrate` | `POST /inputs/{id}/live/bitrate` | corpo `{ "value": kbit/s }` | `liveInfo.videoCappedBitrate` |
-| `record.start` / `record.stop` | `GET /inputs/{id}/record/{start\|stop}` | — | non verificabile (`verified: false`) |
+| `record.start` / `record.stop` | `GET /inputs/{id}/record/{start\|stop}` | — | non verificabile: StreamHub non riporta questo stato (`done` con `verified: false`) |
 | `record.streamhub_start` / `_stop` | `GET /inputs/{id}/streamhubRecord/{start\|stop}` | — | `recorderStatus` 2 o 4 / 0 o 1 |
 | `route.sdi` | `GET /inputs/{id}/playStream/{output}/enable` | `{output}` = numero dell'uscita fisica (da 1), cioè la posizione dell'`uid` in `output[]` | l'uscita ha `status = 2` e `input` uguale all'ingresso |
 | `route.ip` | `GET /inputs/{id}/playIPStream/{output}/enable` | `{output}` = `name` dell'uscita IP | come sopra |
-| `forward.start` | `GET /inputs/{id}/forward/start/{filePath}` | `params.path` | non verificabile |
-| `forward.stop` | `GET /inputs/{id}/forward/stop` | — | non verificabile |
 
-Mai usati: `POST /config` e simili, `GET /control/restartService`, `GET /logs`, gli endpoint
-MojoPro. I comandi `mojo.*`, `route.ndi` e qualsiasi altro tipo vengono chiusi con
-`unsupported_type` senza toccare StreamHub.
+**Conferma.** Dopo che StreamHub ha accettato la chiamata, l'Agent rilegge lo stato per 10 s. Se
+lo stato atteso compare, il comando è `done` con `verified: true`. Se non compare, il comando
+**non è un successo**: viene chiuso come `failed` con errore `unverified` (l'esito porta comunque
+la risposta di StreamHub) e StreamPlus lo mostra in ambra come "Non confermato, verifica su
+StreamHub".
+
+Mai usati: `POST /config` e simili, `GET /control/restartService`, `GET /logs`, gli endpoint dei
+file e di inoltro (`/files`, `/forward`), gli endpoint MojoPro. I comandi `mojo.*`, `forward.*`,
+`files.list`, `route.ndi` e qualsiasi altro tipo vengono chiusi con `unsupported_type` senza
+toccare StreamHub: il documento dell'interfaccia non ne definisce ancora i parametri, e l'Agent
+non ne inventa.
+
+### Codici di errore dei comandi
+
+| Codice | Significato |
+| --- | --- |
+| `hub_unreachable` | StreamHub non raggiungibile |
+| `hub_auth_error` | StreamHub rifiuta la API key |
+| `input_not_found` | l'ingresso (`uid`) non è più su StreamHub |
+| `output_not_found` | l'uscita non è più su StreamHub |
+| `invalid_params` | parametri del comando mancanti o non validi |
+| `unsupported_type` | tipo di comando che l'Agent non esegue |
+| `command_expired` | comando ricevuto dopo la sua scadenza |
+| `dry_run` | Agent in modalità prova |
+| `hub_error` | StreamHub ha risposto con un errore |
+| `hub_timeout` | nessuna conclusione entro 45 s |
+| `unverified` | accettato da StreamHub ma non confermato entro 10 s |
+
+Ognuno ha il suo messaggio in italiano e in inglese nell'app.
 
 ### Da verificare al primo collegamento con lo StreamHub vero
 
 1. **Ingresso collegato a un'uscita**: l'Agent confronta `input` / `inputIdentifier` dell'uscita
    con `uid` e poi con `name` degli ingressi. Se StreamHub usa un altro valore, in StreamPlus le
-   uscite risulteranno libere e `route.*` darà `verified: false`: in quel caso va usato
+   uscite risulteranno libere e `route.*` si chiuderà con `unverified`: in quel caso va usato
    `channelSourceIndex`, di cui la documentazione non dice se parte da 0 o da 1.
 2. **Numero dell'uscita fisica** in `playStream`: usata la posizione in `output[]`, da 1.
 3. **`thumbnail`**: atteso JPEG in base64 (con o senza prefisso `data:`).

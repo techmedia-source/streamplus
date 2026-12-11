@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { COMMAND } from "@/contracts/agent-contract";
+import { COMMAND, COMMAND_ERROR } from "@/contracts/agent-contract";
+import { en } from "@/i18n/en";
+import { it as it_ } from "@/i18n/it";
+import { AGENT_NO_RESULT, commandErrorKey } from "@/lib/command-text";
 import {
   canSendCommand,
   COMMAND_TTL_MS,
+  COMMAND_UNVERIFIED,
   commandPhase,
+  hubDryRun,
   inputControls,
+  isCommandPending,
   pendingGroups,
 } from "@/lib/commands";
+import { errorKey } from "@/lib/errors";
 import { isLiveFrameFresh, LIVE_FRAME_MAX_AGE_MS } from "@/lib/input-live";
 import {
   chartCeiling,
@@ -62,6 +69,64 @@ describe("Command state", () => {
     expect(commandPhase(command("running"), sentAt + 15_001)).toBe("running");
     expect(commandPhase(command("done"), sentAt + 60_000)).toBe("done");
     expect(commandPhase(command("failed"), sentAt + 60_000)).toBe("failed");
+  });
+
+  it("accepted by StreamHub but not confirmed is never a success: it reads 'not confirmed'", () => {
+    expect(COMMAND_UNVERIFIED).toBe("unverified");
+    expect(commandPhase({ ...command("failed"), error: "unverified" }, sentAt + 11_000)).toBe("unverified");
+    // Any other failure stays a failure, and a done command is never touched by the error text.
+    expect(commandPhase({ ...command("failed"), error: "hub_error" }, sentAt + 11_000)).toBe("failed");
+    expect(commandPhase({ ...command("done"), error: "unverified" }, sentAt + 11_000)).toBe("done");
+    expect(isCommandPending("unverified")).toBe(false);
+  });
+
+  it("every error a command can end with has its own Italian sentence, never the code", () => {
+    const required = [
+      "dry_run",
+      "hub_timeout",
+      "unsupported_type",
+      "command_expired",
+      "hub_error",
+      "invalid_params",
+      "output_not_found",
+      "unverified",
+    ];
+    // The contract's list and the one the owner asked for are both covered.
+    for (const code of [...required, ...Object.values(COMMAND_ERROR), AGENT_NO_RESULT]) {
+      const key = commandErrorKey(code);
+      expect(key, code).toBeDefined();
+      expect(key, code).not.toBe("cmd.error.unknown");
+      const text = it_[key as keyof typeof it_];
+      expect(text.trim().length, code).toBeGreaterThan(10);
+      expect(text, code).not.toContain(code);
+      expect(en[key as keyof typeof en], code).not.toContain(code);
+    }
+    const texts = required.map((code) => it_[commandErrorKey(code) as keyof typeof it_]);
+    expect(new Set(texts).size).toBe(required.length);
+    expect(it_["cmd.phase.unverified"]).toBe("Non confermato, verifica su StreamHub");
+    // An error the app has never heard of is still shown in words.
+    expect(commandErrorKey("something_new")).toBe("cmd.error.unknown");
+    expect(commandErrorKey(null)).toBeUndefined();
+    // The refusal of the database for a StreamHub in test mode.
+    expect(errorKey({ message: "agent_dry_run" })).toBe("err.agentDryRun");
+    expect(it_["dryRun.notice"]).toBe("StreamHub in modalità prova: comandi non attivi");
+    expect(it_["dryRun.label"]).toBe("Modalità prova");
+  });
+
+  it("switches the controls off only for the StreamHub whose current Agent is in test mode", () => {
+    const agents = [
+      { streamhub_id: "h1", last_seen_at: "2026-12-11T09:00:00Z", dry_run: true },
+      { streamhub_id: "h2", last_seen_at: "2026-12-11T09:00:00Z", dry_run: false },
+      { streamhub_id: "h3", last_seen_at: "2026-12-11T09:00:00Z", dry_run: null },
+      // An older Agent of h4 was in test mode; the one talking now is not.
+      { streamhub_id: "h4", last_seen_at: "2026-12-10T09:00:00Z", dry_run: true },
+      { streamhub_id: "h4", last_seen_at: "2026-12-11T09:00:00Z", dry_run: false },
+    ];
+    expect(hubDryRun(agents, "h1")).toBe(true);
+    expect(hubDryRun(agents, "h2")).toBe(false);
+    expect(hubDryRun(agents, "h3")).toBe(false);
+    expect(hubDryRun(agents, "h4")).toBe(false);
+    expect(hubDryRun(agents, "none")).toBe(false);
   });
 
   it("keeps the controls of the same thing waiting while a command is pending", () => {

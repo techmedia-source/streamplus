@@ -27,9 +27,31 @@ export const AGENT_NO_RESULT = "agent_no_result";
 /** A command with no result from the Agent is closed after this long (database rule). */
 export const COMMAND_NO_RESULT_AFTER_MS = 60_000;
 
-/** Errors the app knows in words; any other error is shown as the Agent wrote it. */
+/**
+ * Every error a command can end with, in words: those of the Agent (`COMMAND_ERROR` in the
+ * contract) and the one the database writes. A code is never shown as it is.
+ */
+export const COMMAND_ERROR_KEYS = {
+  [AGENT_NO_RESULT]: "cmd.error.noResult",
+  hub_unreachable: "cmd.error.hubUnreachable",
+  hub_auth_error: "cmd.error.hubAuth",
+  input_not_found: "cmd.error.inputNotFound",
+  output_not_found: "cmd.error.outputNotFound",
+  invalid_params: "cmd.error.invalidParams",
+  unsupported_type: "cmd.error.unsupported",
+  command_expired: "cmd.error.expired",
+  dry_run: "cmd.error.dryRun",
+  hub_error: "cmd.error.hubError",
+  hub_timeout: "cmd.error.hubTimeout",
+  unverified: "cmd.error.unverified",
+} as const satisfies Record<string, MessageKey>;
+
+/** The error of a command in words; an error the app does not know gets a generic sentence. */
 export function commandErrorKey(error: string | null | undefined): MessageKey | undefined {
-  return error === AGENT_NO_RESULT ? "cmd.error.noResult" : undefined;
+  if (error === null || error === undefined || error === "") return undefined;
+  return Object.hasOwn(COMMAND_ERROR_KEYS, error)
+    ? COMMAND_ERROR_KEYS[error as keyof typeof COMMAND_ERROR_KEYS]
+    : "cmd.error.unknown";
 }
 
 /** A result the Agent wrote after the command was closed: shown beside the outcome, never instead. */

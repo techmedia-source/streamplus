@@ -118,6 +118,8 @@ export class FakeStreamHub {
   previewJpeg: Buffer = makeJpeg(160, 90, false);
   /** How long a live takes to start after the call was accepted. */
   startDelayMs = 0;
+  /** `live/start` is answered 200 but the state never changes. */
+  ignoreStart = false;
   port = 0;
   private server: http.Server | null = null;
 
@@ -257,6 +259,7 @@ export class FakeStreamHub {
             input.connectionStatus = 0;
           }
         };
+        if (action === "start" && this.ignoreStart) return send(200, { res: 0, _links: links("live") });
         if (action === "start" && this.startDelayMs > 0) setTimeout(apply, this.startDelayMs);
         else apply();
         return send(200, { res: 0, _links: links("live") });

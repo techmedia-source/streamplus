@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   CommandButton,
   CommandStatusRow,
+  DryRunNotice,
   HoldToConfirmButton,
   ParamSlider,
 } from "@/components/streamplus";
@@ -34,6 +35,7 @@ export function InputCommands({
   liveInfo,
   role,
   assigned,
+  dryRun = false,
   now,
 }: {
   input: { id: string; org_id: string; streamhub_id: string };
@@ -43,6 +45,8 @@ export function InputCommands({
   role: OrgRole | undefined;
   /** The input is assigned to the signed-in person. */
   assigned: boolean;
+  /** The Agent of the StreamHub is in test mode: controls stay visible, switched off. */
+  dryRun?: boolean | undefined;
   now: number;
 }) {
   const { t, localeTag } = useI18n();
@@ -65,7 +69,7 @@ export function InputCommands({
 
   const errorText = (error: string | null | undefined) => {
     const key = commandErrorKey(error);
-    return key ? t(key) : error;
+    return key ? t(key) : null;
   };
   const labelOf = (command: CommandRow) => {
     const value = commandValue(command.params);
@@ -96,6 +100,7 @@ export function InputCommands({
 
   return (
     <div className="grid gap-3" data-commands>
+      {dryRun && anyControl ? <DryRunNotice /> : null}
       {!anyControl ? (
         <p className="text-sm text-text-muted">
           {t(allowedAtAll ? "cmd.notConnected" : "cmd.none")}
@@ -108,6 +113,7 @@ export function InputCommands({
           icon={Play}
           tone="primary"
           pending={liveBusy}
+          disabled={dryRun}
           onPress={() => fire(COMMAND.liveStart)}
         />
       ) : null}
@@ -117,6 +123,7 @@ export function InputCommands({
           tone="onair"
           icon={Square}
           pending={liveBusy}
+          disabled={dryRun}
           onConfirm={() => fire(COMMAND.liveStop)}
           className="w-full"
         />
@@ -127,6 +134,7 @@ export function InputCommands({
           label={t(controls.hubRecord === "stop" ? "cmd.recordHubStop" : "cmd.recordHubStart")}
           icon={controls.hubRecord === "stop" ? Square : Circle}
           pending={hubBusy}
+          disabled={dryRun}
           onPress={() => fire(hubType)}
         />
       ) : null}
@@ -138,12 +146,14 @@ export function InputCommands({
               label={t("cmd.recordUnitStart")}
               icon={HardDrive}
               pending={unitBusy}
+              disabled={dryRun}
               onPress={() => fire(COMMAND.recordUnitStart)}
             />
             <CommandButton
               label={t("cmd.recordUnitStop")}
               icon={Square}
               pending={unitBusy}
+              disabled={dryRun}
               onPress={() => fire(COMMAND.recordUnitStop)}
             />
           </div>
@@ -160,6 +170,7 @@ export function InputCommands({
           value={controls.latency.value}
           format={ms}
           pending={busy("latency", COMMAND.liveSetLatency)}
+          disabled={dryRun}
           onCommit={(value) => fire(COMMAND.liveSetLatency, value)}
         />
       ) : null}
@@ -172,6 +183,7 @@ export function InputCommands({
           value={controls.bitrate.value}
           format={kbps}
           pending={busy("bitrate", COMMAND.liveSetBitrate)}
+          disabled={dryRun}
           onCommit={(value) => fire(COMMAND.liveSetBitrate, value)}
         />
       ) : null}

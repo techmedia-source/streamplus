@@ -234,8 +234,9 @@ describe("comandi", () => {
     world.startAgent();
     await ready();
     const before = world.hub.calls.length;
-    const types = ["system.reboot", "route.ndi", "config.set", "mojo.set_camera", "constructor"];
-    const commands = types.map((type) => world.command(type));
+    const types = ["system.reboot", "route.ndi", "config.set", "mojo.set_camera", "constructor", "files.list", "forward.start", "forward.stop"];
+    // Parameters somebody might guess change nothing: these types have none in the document.
+    const commands = types.map((type) => world.command(type, { params: { path: "SDCARD/clip001.mp4" } }));
     world.plus.queue.push(...commands);
     await until(() => world.plus.completed.length === types.length);
     for (const command of commands) {
@@ -244,6 +245,26 @@ describe("comandi", () => {
     expect(world.hub.mutatingCalls).toEqual([]);
     // Not even a read was made on their behalf: only the regular cycles kept going.
     expect(world.hub.calls.slice(before).every((call) => !call.mutating)).toBe(true);
+    expect(world.plus.violations).toEqual([]);
+  });
+
+  it("accettato da StreamHub ma non confermato: chiuso come unverified, mai come riuscito", async () => {
+    world = await createWorld({ dryRun: false });
+    world.hub.ignoreStart = true;
+    world.startAgent();
+    await ready();
+    const start = world.command("live.start");
+    world.plus.queue.push(start);
+    world.wake.wake();
+    await until(() => world.plus.completed.length === 1, 8_000, "comando chiuso");
+    const closed = completedFor(start["id"]) as { status: string; error: unknown; result: Row };
+    expect(closed.status).toBe("failed");
+    expect(closed.error).toBe("unverified");
+    // The answer of StreamHub is kept, marked as not confirmed.
+    expect(closed.result).toMatchObject({ hub_status_code: 200, verified: false });
+    expect(world.hub.mutatingCalls.map((call) => call.path)).toEqual(["/inputs/1/live/start"]);
+    expect(world.hub.inputs[0]?.channelStatus).toBe(1);
+    expect(world.logs.some((line) => line.includes('"outcome":"unverified"'))).toBe(true);
     expect(world.plus.violations).toEqual([]);
   });
 

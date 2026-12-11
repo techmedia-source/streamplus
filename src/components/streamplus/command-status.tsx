@@ -1,18 +1,20 @@
-import { Ban, CircleCheck, Clock, ClockAlert, LoaderCircle, OctagonAlert } from "lucide-react";
+import { Ban, CircleCheck, Clock, ClockAlert, LoaderCircle, OctagonAlert, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { useI18n, type MessageKey } from "@/i18n";
-import type { CommandStatus } from "@/lib/commands";
+import type { CommandPhase } from "@/lib/commands";
 import { formatClock } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const view: Record<CommandStatus, { icon: LucideIcon; label: MessageKey; tone: string }> = {
+const view: Record<CommandPhase, { icon: LucideIcon; label: MessageKey; tone: string }> = {
   queued: { icon: Clock, label: "cmd.phase.queued", tone: "text-text-muted" },
   running: { icon: LoaderCircle, label: "cmd.phase.running", tone: "text-info" },
   done: { icon: CircleCheck, label: "cmd.phase.done", tone: "text-ready" },
   failed: { icon: OctagonAlert, label: "cmd.phase.failed", tone: "text-error" },
   expired: { icon: ClockAlert, label: "cmd.phase.expired", tone: "text-warn" },
   rejected: { icon: Ban, label: "cmd.phase.rejected", tone: "text-error" },
+  // Accepted by StreamHub but never seen in its state: amber, never the green of "done".
+  unverified: { icon: TriangleAlert, label: "cmd.phase.unverified", tone: "text-warn" },
 };
 
 /** Outcome of a command as icon plus text: colour never tells it alone. */
@@ -20,7 +22,7 @@ export function CommandPhaseBadge({
   phase,
   className,
 }: {
-  phase: CommandStatus;
+  phase: CommandPhase;
   className?: string | undefined;
 }) {
   const { t } = useI18n();
@@ -42,8 +44,8 @@ export function CommandPhaseBadge({
 export interface CommandStatusRowProps {
   /** The command in words, e.g. "Avvia diretta". */
   label: string;
-  phase: CommandStatus;
-  /** Error reported by the Agent when the command failed. */
+  phase: CommandPhase;
+  /** Error of a failed command, already in words: never the code the Agent wrote. */
   error?: string | null | undefined;
   /** Time the command was sent, epoch milliseconds. */
   sentAt: number;
@@ -57,12 +59,12 @@ export function CommandStatusRow({ label, phase, error, sentAt, className }: Com
     <li
       data-phase={phase}
       className={cn(
-        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 rounded-button border border-line bg-bg px-3 py-2",
+        "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 rounded-button border border-line bg-bg px-3 py-2",
         className,
       )}
     >
       <span className="min-w-0 text-sm font-semibold break-words">{label}</span>
-      <CommandPhaseBadge phase={phase} />
+      <CommandPhaseBadge phase={phase} className="max-w-48 text-right" />
       <span className="col-span-2 min-w-0 text-xs break-words text-text-muted">
         <span className="tabular-nums">{formatClock(sentAt, localeTag)}</span>
         {phase === "failed" && error ? ` · ${error}` : null}

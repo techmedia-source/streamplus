@@ -92,12 +92,15 @@ export function LiveInputDetail({
   input,
   link = NO_LINK,
   hubName,
+  dryRun = false,
   now,
   onClose,
 }: {
   input: InputRow;
   link: HubLink | undefined;
   hubName: string;
+  /** The Agent of the input's StreamHub is in test mode. */
+  dryRun?: boolean | undefined;
   now: number;
   onClose?: (() => void) | undefined;
 }) {
@@ -143,6 +146,7 @@ export function LiveInputDetail({
             liveInfo={state.liveInfo}
             role={current?.role}
             assigned={mine.has(input.id)}
+            dryRun={dryRun}
             now={now}
           />
           {canAssignInputs(current?.role) ? (

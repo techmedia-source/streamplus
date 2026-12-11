@@ -57,6 +57,8 @@ export interface RoutingMatrixProps {
   thumbnail?: ((row: MatrixRow) => ReactNode) | undefined;
   /** Data older than 10 s: marks turn grey. Commands can still be sent. */
   stale?: boolean | undefined;
+  /** Commands are off (Agent in test mode): the cells to route stay visible, disabled. */
+  commandsOff?: boolean | undefined;
   className?: string | undefined;
 }
 
@@ -84,6 +86,7 @@ export function RoutingMatrix({
   onPick,
   thumbnail,
   stale = false,
+  commandsOff = false,
   className,
 }: RoutingMatrixProps) {
   const { t } = useI18n();
@@ -137,7 +140,7 @@ export function RoutingMatrix({
     return (
       <button
         type="button"
-        disabled={state === "waiting"}
+        disabled={state === "waiting" || commandsOff}
         onClick={() => onPick(row, output)}
         aria-label={t("regia.cell.send", { input: row.name, output: output.name })}
         className={cn(

@@ -9,6 +9,7 @@ import { HubNotices, InstallLink, useCanInstallAgent, useHubLinks } from "@/comp
 import {
   CommandStatusRow,
   ConfirmSheet,
+  DryRunNotice,
   InputPreview,
   RoutingMatrix,
   StaleNote,
@@ -18,7 +19,7 @@ import {
 import { parseRouteParams } from "@/contracts/agent-contract";
 import { useI18n } from "@/i18n";
 import { commandErrorKey } from "@/lib/command-text";
-import { commandPhase } from "@/lib/commands";
+import { commandPhase, hubDryRun } from "@/lib/commands";
 import { errorKey } from "@/lib/errors";
 import { useNow } from "@/lib/freshness";
 import {
@@ -139,7 +140,14 @@ function Matrix({ orgId }: { orgId: string }) {
       const groups = groupOutputs(hubOutputs)
         .filter((group) => desktop || group.kind === phoneKind)
         .map((group) => ({ kind: group.kind, outputs: group.outputs.map(toMatrixOutput) }));
-      return { hub, rows, groups, hasOutputs: hubOutputs.length > 0, link: links.get(hub.id) };
+      return {
+        hub,
+        rows,
+        groups,
+        hasOutputs: hubOutputs.length > 0,
+        link: links.get(hub.id),
+        dryRun: hubDryRun(agents.data ?? [], hub.id),
+      };
     })
     .filter((section) => section.hasOutputs);
 
@@ -173,6 +181,11 @@ function Matrix({ orgId }: { orgId: string }) {
       input: input ? inputName(input) : t("regia.log.unknownInput"),
       output: output ? outputName(output) : t("regia.log.unknownOutput"),
     });
+  };
+
+  const errorText = (error: string | null) => {
+    const key = commandErrorKey(error);
+    return key ? t(key) : null;
   };
 
   const loading = board.isPending || outputsQuery.isPending;
@@ -213,11 +226,11 @@ function Matrix({ orgId }: { orgId: string }) {
           <p className="text-sm text-text-muted">{t("regia.empty.outputs")}</p>
         </div>
       ) : (
-        sections.map(({ hub, rows, groups, link }) => {
+        sections.map(({ hub, rows, groups, link, dryRun }) => {
           const stale = link?.state !== "ok";
           return (
             <section key={hub.id} aria-label={hub.name} className="grid gap-2" data-hub={hub.id}>
-              {sections.length > 1 || stale ? (
+              {sections.length > 1 || stale || dryRun ? (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <h2 className="text-base font-semibold">{hub.name}</h2>
                   {link && link.state !== "ok" ? (
@@ -235,11 +248,13 @@ function Matrix({ orgId }: { orgId: string }) {
                   ) : null}
                 </div>
               ) : null}
+              {dryRun ? <DryRunNotice className="max-w-xl" /> : null}
               <RoutingMatrix
                 caption={t("regia.caption", { hub: hub.name })}
                 rows={rows}
                 groups={groups}
                 stale={stale}
+                commandsOff={dryRun}
                 cell={(row, output) => {
                   const real = outputsById.get(output.id);
                   return real ? routeCell(real, row.id, pending) : "readonly";
@@ -264,7 +279,7 @@ function Matrix({ orgId }: { orgId: string }) {
                 key={command.id}
                 label={commandLabel(command)}
                 phase={commandPhase(command, now)}
-                error={commandErrorKey(command.error) ? t("cmd.error.noResult") : command.error}
+                error={errorText(command.error)}
                 sentAt={new Date(command.created_at).getTime()}
               />
             ))}

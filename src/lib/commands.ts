@@ -9,19 +9,47 @@ export const COMMAND_TTL_MS = 15_000;
 export type CommandStatus = "queued" | "running" | "done" | "failed" | "expired" | "rejected";
 
 /**
+ * Error of a command StreamHub accepted but whose effect the Agent did not see within its
+ * confirmation window. The Agent closes it as failed: it is never shown as done.
+ */
+export const COMMAND_UNVERIFIED = "unverified";
+
+/** What the person sees: the stored status, plus "not confirmed" told apart from a failure. */
+export type CommandPhase = CommandStatus | "unverified";
+
+/**
  * What the person sees of a command. Only a command still queued after its expiry reads as
  * expired; once the Agent wrote a state (running, done, failed, rejected), that state is shown.
+ * A failure with the error `unverified` reads "not confirmed".
  */
 export function commandPhase(
-  command: { status: CommandStatus; expires_at: string },
+  command: { status: CommandStatus; expires_at: string; error?: string | null | undefined },
   now: number,
-): CommandStatus {
+): CommandPhase {
+  if (command.status === "failed" && command.error === COMMAND_UNVERIFIED) return "unverified";
   return command.status === "queued" && now > new Date(command.expires_at).getTime()
     ? "expired"
     : command.status;
 }
 
-export function isCommandPending(phase: CommandStatus): boolean {
+/**
+ * The Agent of a StreamHub runs in test mode: it executes nothing, so controls stay visible but
+ * off. Mirror of `private.hub_dry_run`, which makes the database refuse those commands.
+ */
+export function hubDryRun(
+  agents: readonly { streamhub_id: string; last_seen_at: string | null; dry_run?: boolean | null }[],
+  hubId: string,
+): boolean {
+  // The Agent that spoke last is the one in charge, as everywhere else in the app.
+  const seen = (agent: { last_seen_at: string | null }) =>
+    agent.last_seen_at ? new Date(agent.last_seen_at).getTime() : 0;
+  const current = agents
+    .filter((agent) => agent.streamhub_id === hubId)
+    .sort((a, b) => seen(b) - seen(a))[0];
+  return current?.dry_run === true;
+}
+
+export function isCommandPending(phase: CommandPhase): boolean {
   return phase === "queued" || phase === "running";
 }
 

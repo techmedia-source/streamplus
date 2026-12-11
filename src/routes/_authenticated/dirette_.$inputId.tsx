@@ -6,6 +6,7 @@ import { FormError } from "@/components/account/fields";
 import { HubNotices, useHubLinks } from "@/components/dirette/hub-notices";
 import { LiveInputDetail } from "@/components/dirette/live-input";
 import { useI18n } from "@/i18n";
+import { hubDryRun } from "@/lib/commands";
 import { errorKey } from "@/lib/errors";
 import { useNow } from "@/lib/freshness";
 import { useLiveBoard, type HubRow } from "@/lib/live-data";
@@ -66,6 +67,7 @@ function Detail({ orgId }: { orgId: string }) {
         input={input}
         link={links.get(input.streamhub_id)}
         hubName={hub?.name ?? t("live.hub.unknown")}
+        dryRun={hubDryRun(agents.data ?? [], input.streamhub_id)}
         now={now}
       />
     </>

@@ -25,6 +25,8 @@ export interface SettingsAgent {
   hub_status: string | null;
   registered_at: string;
   revoked_at: string | null;
+  /** The Agent runs in test mode: it executes no command. */
+  dry_run: boolean | null;
 }
 
 /** While a settings page is open, the state of the Agents is read again this often. */
@@ -46,7 +48,7 @@ export function useSettingsHubs(orgId: string) {
         supabase
           .from("agents")
           .select(
-            "id, streamhub_id, version, last_seen_at, last_poll_at, hub_status, registered_at, revoked_at",
+            "id, streamhub_id, version, last_seen_at, last_poll_at, hub_status, registered_at, revoked_at, dry_run",
           )
           .eq("org_id", orgId),
       ]);

@@ -207,7 +207,7 @@ export const EVENTS = {
   unitDisconnected: "unit.disconnected",
   lossHigh: "loss.high",
   outputError: "output.error",
-  /** Proposed additions: refused with `invalid_event` until the server is updated. */
+  /** Diagnostics: recorded by the server, they open no alert. */
   unexpectedResponse: "hub.unexpected_response",
   eventsDropped: "agent.events_dropped",
 } as const;
@@ -217,7 +217,7 @@ export const COMMAND_ERROR = {
   hubUnreachable: "hub_unreachable",
   hubAuthError: "hub_auth_error",
   inputNotFound: "input_not_found",
-  /** Proposed additions. */
+  /** Additions approved by the owner (11/12/2026); each has its message in the app. */
   dryRun: "dry_run",
   hubTimeout: "hub_timeout",
   unsupportedType: "unsupported_type",
@@ -225,6 +225,8 @@ export const COMMAND_ERROR = {
   hubError: "hub_error",
   invalidParams: "invalid_params",
   outputNotFound: "output_not_found",
+  /** StreamHub accepted the call, but the state did not confirm it in time: never a success. */
+  unverified: "unverified",
 } as const;
 
 /** Types the document admits; `route.ndi` stays out until verified on the unit. */

@@ -211,6 +211,7 @@ export type Database = {
       }
       agents: {
         Row: {
+          dry_run: boolean | null
           hub_last_error: string | null
           hub_status: Database["public"]["Enums"]["hub_status"] | null
           id: string
@@ -219,6 +220,7 @@ export type Database = {
           org_id: string
           registered_at: string
           revoked_at: string | null
+          started_at: string | null
           status: string
           streamhub_id: string
           token_hash: string
@@ -227,6 +229,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          dry_run?: boolean | null
           hub_last_error?: string | null
           hub_status?: Database["public"]["Enums"]["hub_status"] | null
           id?: string
@@ -235,6 +238,7 @@ export type Database = {
           org_id: string
           registered_at?: string
           revoked_at?: string | null
+          started_at?: string | null
           status?: string
           streamhub_id: string
           token_hash: string
@@ -242,6 +246,7 @@ export type Database = {
           wake_topic?: string
         }
         Update: {
+          dry_run?: boolean | null
           hub_last_error?: string | null
           hub_status?: Database["public"]["Enums"]["hub_status"] | null
           id?: string
@@ -250,6 +255,7 @@ export type Database = {
           org_id?: string
           registered_at?: string
           revoked_at?: string | null
+          started_at?: string | null
           status?: string
           streamhub_id?: string
           token_hash?: string

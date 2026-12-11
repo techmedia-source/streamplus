@@ -21,6 +21,7 @@ import {
   type GridSize,
   type InputStage,
 } from "@/lib/inputs";
+import { hubDryRun } from "@/lib/commands";
 import { useLiveBoard, useMyInputs } from "@/lib/live-data";
 import { DESKTOP_QUERY, useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
@@ -315,6 +316,7 @@ function Board({ orgId, userId }: { orgId: string; userId: string }) {
             hubName={
               hubs.find((hub) => hub.id === selected.streamhub_id)?.name ?? t("live.hub.unknown")
             }
+            dryRun={hubDryRun(agents.data ?? [], selected.streamhub_id)}
             now={now}
             onClose={closeDetail}
           />

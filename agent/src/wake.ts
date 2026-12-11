@@ -25,7 +25,7 @@ export class SupabaseWake implements WakeChannel {
   constructor(url: string, key: string) {
     this.client = createClient(url, key, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      // Node 20 has no built-in WebSocket.
+      // The `ws` transport: one implementation whatever the Node release.
       realtime: { transport: WebSocket as never },
     });
   }

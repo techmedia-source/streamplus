@@ -23,6 +23,8 @@ export interface AgentRow {
   hub_status: string | null;
   hub_last_error: string | null;
   status: string;
+  /** The Agent runs in test mode: it executes no command. Null until it says so. */
+  dry_run: boolean | null;
 }
 export interface LiveBoard {
   hubs: HubRow[];
@@ -38,7 +40,7 @@ export const boardKey = (orgId: string) => ["live", orgId, "board"] as const;
 export const agentsKey = (orgId: string) => ["live", orgId, "agents"] as const;
 
 const AGENT_COLUMNS =
-  "id, streamhub_id, last_seen_at, last_poll_at, hub_status, hub_last_error, status";
+  "id, streamhub_id, last_seen_at, last_poll_at, hub_status, hub_last_error, status, dry_run";
 
 /** Open Realtime channels by organization, shared by every `useLiveBoard` on screen. */
 const liveChannels = new Map<string, { users: number; stop: () => void }>();
@@ -118,6 +120,7 @@ export function useLiveBoard(orgId: string) {
         hub_status: row.hub_status ?? null,
         hub_last_error: row.hub_last_error ?? null,
         status: row.status ?? "offline",
+        dry_run: row.dry_run ?? null,
       };
       queryClient.setQueryData<AgentRow[]>(agentsKey(orgId), (current) =>
         current ? upsert(current, agent) : current,
