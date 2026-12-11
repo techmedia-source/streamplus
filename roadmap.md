@@ -112,3 +112,9 @@ Fatto (via libera dell'11/12/2026): agents.dry_run e agents.started_at, agent_he
 - [x] Configurazione AGENT_IMAGE salvata con lo strumento dedicato; esiti verificati nel catalogo scuro/chiaro, YAML e controlli di compilazione senza errori. Procedura di installazione con account vero e nuova esecuzione GitHub Actions non provate in questo turno; i 29 test di accettazione sul database non rieseguiti.
 - [x] Passare AGENT_IMAGE a 0.1.1 dopo la pubblicazione dell’immagine confermata dall’utente; aggiornamento salvato tramite il modulo dedicato, 16 test di installazione superati.
 - [x] Pubblicazione dell’app richiesta con la configurazione aggiornata; scansione senza criticità e 16 test di installazione superati. Il completamento della distribuzione e la procedura con account vero non sono stati verificati.
+
+## Sezione Mappa (prompt 9, approvata 11/12/2026)
+- [ ] Database: tabella input_positions (ultima posizione, regole per ruolo, tempo reale), agent_sync_state e simulatore aggiornati, inputs.lat/lon tolte.
+- [ ] Sezione Mappa con MapLibre e Stadia Maps: indicatori per stato, dettaglio nel pannello destro, "Unità senza posizione", ricentra, foglio su telefono.
+- [ ] Test: regole pure, casi per ruolo con utenti temporanei, voci nel catalogo.
+- [ ] Utente: account Stadia Maps con i domini autorizzati (sito e anteprima).
