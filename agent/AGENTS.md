@@ -7,4 +7,4 @@
 - Tests run against `test/fake-streamhub.ts` and `test/fake-streamplus.ts`; the latter records anything outside "Interfaccia dell'Agent v1" in `violations`. Why: the document is the contract.
 
 - `live.stop` is satisfied only by `CHANNEL_IDLE`, `live.start` only by `CHANNEL_RUNNING`; always read fresh state before deciding. Why: intermediate states must not suppress the owner's action.
-- After a timeout that touched StreamHub, start the state check immediately within `verifyMs`, report the timeout first, then send only a verified late success through `agent_complete_command`, never replay the action. Why: preserve the timeout and record only observed effects.
+- After a timeout that touched StreamHub, start the state check immediately within `verifyMs`, require acknowledgement of the timeout before sending a verified late success through `agent_complete_command`, never replay the action. Why: preserve the timeout and record only observed effects.

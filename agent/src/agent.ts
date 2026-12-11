@@ -646,10 +646,11 @@ export class Agent {
       touched ||= outcome.touchedHub;
       // Start the bounded read immediately, even if reporting the timeout needs a retry.
       const lateCheck = outcome.checkLate?.();
-      await this.complete(command.id, outcome);
+      const reported = await this.complete(command.id, outcome);
       if (lateCheck) {
         const late = await lateCheck;
-        if (late) await this.complete(command.id, late);
+        if (late && reported) await this.complete(command.id, late);
+        else if (late) this.log.warn("esito tardivo non inviato: timeout non consegnato", { command_id: command.id });
       }
     }
     // The new state reaches the app at once, not at the next cycle.
@@ -657,7 +658,7 @@ export class Agent {
     return this.commandPollMs;
   }
 
-  private async complete(commandId: string, outcome: { status: "done" | "failed"; result: unknown; error: string | null }): Promise<void> {
+  private async complete(commandId: string, outcome: { status: "done" | "failed"; result: unknown; error: string | null }): Promise<boolean> {
     for (let attempt = 0; attempt < 4; attempt += 1) {
       try {
         const answer = await this.api.completeCommand({
@@ -667,20 +668,21 @@ export class Agent {
           error: outcome.error,
         });
         if (answer.late) this.log.warn("esito arrivato dopo la chiusura del comando: conservato come esito in ritardo", { command_id: commandId, outcome: "late" });
-        return;
+        return true;
       } catch (error) {
         if (error instanceof ApiError && error.code !== "rate_limited") {
           this.apiFailure("agent_complete_command", error);
-          return;
+          return false;
         }
         if (attempt === 3) {
           this.apiFailure("agent_complete_command", error);
           this.log.error("esito di un comando non consegnato", { command_id: commandId });
-          return;
+          return false;
         }
         await new Promise((resolve) => setTimeout(resolve, Math.min(this.t.backoffMinMs * 2 ** attempt, 8_000)));
       }
     }
+    return false;
   }
 
   /* ------------------------------------------------------------------ previews */

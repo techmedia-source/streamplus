@@ -1,10 +1,10 @@
 import { stat } from "node:fs/promises";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Agent, REVOKED_MESSAGE } from "../src/agent.js";
 import { LIMITS } from "../src/contract.js";
 import { FatalError, NEW_COMMAND, ensureIdentity } from "../src/register.js";
-import { StreamPlusClient } from "../src/streamplus.js";
+import { ApiError, StreamPlusClient } from "../src/streamplus.js";
 import { ENDPOINTS } from "../src/streamhub.js";
 import { fakeInput, makeJpeg } from "./fake-streamhub.js";
 import { ENROLL_TOKEN, FAST, createWorld, pause, until, type World } from "./harness.js";
@@ -284,6 +284,23 @@ describe("comandi", () => {
     expect(delivered[1]).toMatchObject({ status: "done", error: null, result: { verified: true } });
     expect(world.hub.mutatingCalls.map((call) => call.path)).toEqual(["/inputs/1/live/start"]);
     expect(world.plus.violations).toEqual([]);
+  });
+
+  it("se il timeout non viene consegnato, non invia un successo che cancellerebbe la traccia del timeout", async () => {
+    world = await createWorld({ dryRun: false });
+    world.hub.liveResponseDelayMs = 160;
+    const complete = vi.spyOn(world.api, "completeCommand").mockRejectedValue(new ApiError("invalid_payload", 400));
+    world.agent = new Agent({ config: world.config, log: world.log, api: world.api, wake: world.wake,
+      store: world.store, timings: { ...FAST, commandTimeoutMs: 80, hubTimeoutMs: 500 } });
+    world.agent.start();
+    await ready();
+    world.plus.queue.push(world.command("live.start"));
+    world.wake.wake();
+    await until(() => world.logs.some((line) => line.includes("esito tardivo non inviato: timeout non consegnato")));
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(complete.mock.calls[0]?.[0]).toMatchObject({ status: "failed", error: "hub_timeout" });
+    expect(world.hub.inputs[0]?.channelStatus).toBe(2);
+    expect(world.hub.mutatingCalls.map((call) => call.path)).toEqual(["/inputs/1/live/start"]);
   });
 
   it("se l'uid non c'è più il comando fallisce con input_not_found, mai eseguito su un altro ingresso", async () => {

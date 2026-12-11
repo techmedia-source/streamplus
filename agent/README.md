@@ -270,6 +270,7 @@ leggibile (`record.start` / `record.stop`); nell'app `done` con `verified: false
 in `commands.result._agent_id`. `agent_complete_command` mantiene questa ricevuta in ogni
 completamento (anche con risultato nullo o con un identificativo diverso nel payload), e
 `commands_before_update` impedisce di cancellarla o cambiarla. Nessuna nuova colonna.
+L’esito tardivo non viene inviato se il server non ha confermato la ricezione del timeout iniziale.
 Un Agent sostitutivo sullo stesso StreamHub non può completare i comandi del precedente.
 Esiti oltre `expires_at + 5 minuti` sono rifiutati con `command_expired`; per un timeout è
 ammesso solo un esito `done` con `verified: true`. Il risultato tardivo si conserva una sola
