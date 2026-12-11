@@ -512,7 +512,7 @@ export const en: Record<MessageKey, string> = {
   "brand.state.onair": "On air",
   "brand.state.ready": "Ready",
   "brand.state.stale": "Stale data",
-  "catalog.brand.desc": "Brand: logo with and without pay off, icon, and the living logo that follows the state of the live feeds. Below 140 px use the icon; the pay off only from 320 px.",
+  "catalog.brand.desc": "Brand (visual identity v1.2, Orbit symbol): main logo with and without pay off, horizontal logo for bars, icon also for small sizes, and the living logo that follows the state of the live feeds. Below 140 px use the icon; the pay off only from 320 px.",
   "log.title": "Log",
   "log.intro.all": "Every command sent to the organization's StreamHubs.",
   "log.intro.own": "The commands you sent.",

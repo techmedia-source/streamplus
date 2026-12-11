@@ -1125,7 +1125,9 @@ export function CatalogPage() {
         <Showcase title="BrandLogo · BrandMark" description={t("catalog.brand.desc")}>
           <div className="grid gap-6">
             <BrandLogo payoff className="w-80 max-w-full" />
-            <BrandLogo className="w-40" />
+            <BrandLogo className="w-64 max-w-full" />
+            <BrandLogo layout="horizontal" className="w-44" />
+            <BrandLogo layout="horizontal" dot="onair" degraded className="w-44" />
             <ul className="flex flex-wrap gap-6">
               {(
                 [
@@ -1146,7 +1148,11 @@ export function CatalogPage() {
                 );
               })}
             </ul>
-            <BrandMark className="size-12" />
+            <div className="flex items-end gap-6">
+              <BrandMark className="size-12" />
+              <BrandMark small className="size-8" />
+              <BrandMark small className="size-4" />
+            </div>
           </div>
         </Showcase>
 

@@ -77,6 +77,7 @@
   --color-error: var(--error);
   --color-info: var(--info);
   --color-offline: var(--offline);
+  --color-brand-arc: var(--brand-arc);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-on-onair: var(--on-onair);
@@ -140,6 +141,7 @@
   --error: #ff7a45;
   --info: #4c9aff;
   --offline: #6b7280;
+  --brand-arc: #9aa3af;
   --line: #2a303a;
   --line-strong: #6b7280;
   --on-onair: #ffffff;
@@ -161,6 +163,7 @@
   --error: #b93d0a;
   --info: #1a5fd0;
   --offline: #7a828e;
+  --brand-arc: #7a828e;
   --line: #d5d9df;
   --line-strong: #7a828e;
   --on-onair: #ffffff;

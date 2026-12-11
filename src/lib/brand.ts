@@ -8,7 +8,7 @@ export type BrandDot = "brand" | "ready" | "onair" | "stale";
 
 export interface BrandState {
   dot: BrandDot;
-  /** One arm of the symbol turns to the warning colour: a live feed lost quality. */
+  /** The inner arc of the symbol turns to the warning colour: a feed lost quality. */
   degraded: boolean;
 }
 
@@ -31,7 +31,7 @@ interface BrandInput {
  * State of the organization shown by the logo: the one rule, in order of priority.
  * 1. Data of every StreamHub is not current: grey.
  * Otherwise only the StreamHubs with current data count:
- * 2. A live feed lost quality: red with the amber arm.
+ * 2. A live feed lost quality: red with the amber inner arc.
  * 3. A live feed is on air: red.
  * 4. An input is connected and ready: green.
  * With no StreamHub, or nothing connected, the logo stays plain.

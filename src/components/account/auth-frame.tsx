@@ -26,8 +26,8 @@ export function AuthFrame({
       </header>
       <main className="flex flex-1 items-start justify-center px-4 py-8 sm:items-center">
         <div className="grid w-full max-w-md grid-cols-1 gap-6">
-          {/* 320 px is the smallest width at which the logo may carry its pay off. */}
-          <BrandLogo payoff className="mx-auto mb-4 w-80 max-w-full" />
+          {/* Main logo, symbol above the name, without the pay off (owner's rule for sign-in screens). */}
+          <BrandLogo className="mx-auto mb-4 w-64 max-w-full" />
           {title || description ? (
             <div className="grid gap-1">
               {title ? <h1 className="text-xl font-semibold">{title}</h1> : null}

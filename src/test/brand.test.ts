@@ -40,7 +40,7 @@ describe("living logo", () => {
     expect(brandIconHref(stale)).toBe("/favicon-stale.svg");
   });
 
-  it("shows the amber arm only for a feed that is on air", () => {
+  it("shows the amber inner arc only for a feed that is on air", () => {
     expect(brandState(["h"], [input("h", "connected", "bad")], all)).toEqual({ dot: "ready", degraded: false });
     expect(brandState(["h"], [input("h", "live"), input("h", "connected", "warn")], all)).toEqual({
       dot: "onair",

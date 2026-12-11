@@ -523,7 +523,7 @@ export const it = {
   "brand.state.onair": "In onda",
   "brand.state.ready": "Pronta",
   "brand.state.stale": "Dati fermi",
-  "catalog.brand.desc": "Marchio: logo con e senza pay off, icona, e il logo vivo che segue lo stato delle dirette. Sotto 140 px si usa l'icona; il pay off solo da 320 px.",
+  "catalog.brand.desc": "Marchio (identità visiva v1.2, simbolo Orbita): logo principale con e senza pay off, logo orizzontale per le barre, icona anche per le piccole dimensioni, e il logo vivo che segue lo stato delle dirette. Sotto 140 px si usa l'icona; il pay off solo da 320 px.",
   "log.title": "Registro",
   "log.intro.all": "Tutti i comandi inviati agli StreamHub dell'organizzazione.",
   "log.intro.own": "I comandi inviati da te.",
