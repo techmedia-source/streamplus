@@ -1,27 +1,34 @@
 """Opens every page of the app as a real person of each role and reports every
 request the database refused.
 
-Nothing here uses the service role key: each role signs in with its own
-email and password, exactly like the app does, so the answers are the ones
-that person would get.
+The script prepares its own ground and removes it again:
+
+1. Preparation, the only part that uses the service role key: five temporary
+   accounts (owner, admin, regia, operatore, viewer) with random addresses
+   under @test.invalid and random passwords that live only in memory, and a
+   simulated StreamHub in the test organization.
+2. Everything else happens as those people, with the publishable key and a
+   real session: the owner creates the organization and invites the others,
+   each one accepts, owner and admin register an authenticator app, the owner
+   assigns an ingresso to the operatore.
+3. Each person opens every page; every refused request is recorded.
+4. The organization and the accounts are deleted, also when the run fails or
+   is interrupted. Every start first removes what an interrupted run left.
+
+It never touches an organization or an account it did not create: leftovers
+are recognised by the address pattern and the organization name, and an
+organization is removed only when all its members are test accounts.
 
 Run (the app must be running, by default on http://localhost:8080):
 
-    E2E_OWNER_EMAIL=...     E2E_OWNER_PASSWORD=...     [E2E_OWNER_TOTP_SECRET=...]
-    E2E_ADMIN_EMAIL=...     E2E_ADMIN_PASSWORD=...     [E2E_ADMIN_TOTP_SECRET=...]
-    E2E_REGIA_EMAIL=...     E2E_REGIA_PASSWORD=...
-    E2E_OPERATORE_EMAIL=... E2E_OPERATORE_PASSWORD=...
     python3 e2e/pages_by_role.py
 
-Optional: E2E_VIEWER_*, E2E_APP_URL, E2E_REPORT (path of the JSON report).
+Needs SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SUPABASE_SERVICE_ROLE_KEY.
+Optional: E2E_APP_URL, E2E_REPORT (path of the JSON report), E2E_SHOTS (folder for
+a picture of every page).
 
-Owner and admin need the authenticator code. With E2E_<ROLE>_TOTP_SECRET the
-script computes it; without, the account must have no authenticator app and
-the script registers a temporary one and removes it at the end.
-
-The script only reads: it never sends a command and never changes a setting.
-Exit code 1 when a request was refused or a page broke, 2 when a role could
-not be tested.
+Exit code 1 when a request was refused or a page broke, 2 when the run could
+not be prepared, a role could not be tested or the cleanup left something.
 """
 
 from __future__ import annotations
@@ -33,6 +40,8 @@ import hmac
 import json
 import os
 import re
+import secrets
+import signal
 import struct
 import sys
 import time
@@ -45,8 +54,16 @@ from playwright.async_api import BrowserContext, async_playwright, expect
 
 ROOT = Path(__file__).resolve().parent.parent
 ROLES = ["owner", "admin", "regia", "operatore", "viewer"]
-REQUIRED_ROLES = ["owner", "admin", "regia", "operatore"]
 NEEDS_CODE = {"owner", "admin"}
+
+# How a later run recognises what this script created.
+EMAIL_DOMAIN = "test.invalid"
+EMAIL_PATTERN = re.compile(r"^e2e-pages-[0-9a-f]{12}-(%s)@test\.invalid$" % "|".join(ROLES))
+ORG_PREFIX = "zz-e2e-pages-"
+PREVIEW_BUCKET = "previews"
+AGENT_TOKEN_HEADER = "x-agent-token"
+FORBIDDEN_COLUMN = "token_hash"
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 
 # Every route file under src/routes/_authenticated, with the address it serves.
 # `{input}` and `{hub}` are filled with the first ingresso and StreamHub the role can see.
@@ -104,6 +121,11 @@ def totp(secret: str, at: float | None = None) -> str:
     return f"{number % 1_000_000:06d}"
 
 
+def bearer(value: str) -> dict[str, str]:
+    """The new opaque keys travel only in `apikey`; sessions and old keys also as bearer."""
+    return {"Authorization": f"Bearer {value}"} if value.startswith("eyJ") else {}
+
+
 class Backend:
     """The few calls the script makes itself, always with the person's own session."""
 
@@ -111,15 +133,18 @@ class Backend:
         self.url = url.rstrip("/")
         self.key = key
 
-    def call(self, method: str, path: str, token: str | None = None, body: Any = None) -> Any:
+    def call(
+        self, method: str, path: str, token: str | None = None, body: Any = None, extra: dict[str, str] | None = None
+    ) -> Any:
         request = urllib.request.Request(
             self.url + path,
             method=method,
             data=None if body is None else json.dumps(body).encode(),
             headers={
                 "apikey": self.key,
-                "Authorization": f"Bearer {token or self.key}",
                 "Content-Type": "application/json",
+                **bearer(token or self.key),
+                **(extra or {}),
             },
         )
         try:
@@ -164,6 +189,15 @@ class Backend:
             cleanup = lambda: self.call("DELETE", f"/auth/v1/factors/{factor_id}", upgraded["access_token"])
         return upgraded, cleanup
 
+    def probe(self, path: str, token: str) -> tuple[int, str]:
+        """Status and body of a read, without raising."""
+        request = urllib.request.Request(self.url + path, headers={"apikey": self.key, **bearer(token)})
+        try:
+            with urllib.request.urlopen(request, timeout=20) as response:
+                return response.status, response.read().decode(errors="replace")[:300]
+        except urllib.error.HTTPError as error:
+            return error.code, error.read().decode(errors="replace")[:300]
+
     def facts(self, token: str) -> dict[str, Any]:
         """What the person belongs to and the first ingresso and StreamHub they can open."""
         user_id = self.call("GET", "/auth/v1/user", token)["id"]
@@ -202,6 +236,7 @@ async def visit_all(
     session: dict[str, Any],
     role: str,
     facts: dict[str, Any],
+    shots: Path | None = None,
 ) -> list[dict[str, Any]]:
     """Opens every page with the given session and returns one result per page."""
     await context.add_init_script(PENDING_COUNTER % json.dumps(backend_url.rstrip("/")))
@@ -209,10 +244,13 @@ async def visit_all(
     found: list[dict[str, Any]] = []
     waiting: list[Awaitable[None]] = []
 
+    reads: list[str] = []
+
     async def on_response(response: Any) -> None:
-        if not response.url.startswith(backend_url) or response.status < 400:
+        if not response.url.startswith(backend_url) or response.request.method == "OPTIONS":
             return
-        if response.request.method == "OPTIONS":
+        if response.status < 400:
+            reads.append(response.url)
             return
         try:
             body = (await response.text())[:300]
@@ -241,11 +279,14 @@ async def visit_all(
     for path in PAGES.values():
         needs = "input" if "{input}" in path else "hub" if "{hub}" in path else None
         if needs and not facts.get(needs):
-            results.append({"role": role, "page": path, "result": "not_tested", "why": f"no {needs} visible", "issues": []})
+            results.append(
+                {"role": role, "page": path, "result": "not_tested", "why": f"no {needs} visible", "issues": [], "answered": 0}
+            )
             continue
         address = path.format(input=facts.get("input"), hub=facts.get("hub"))
         found.clear()
         waiting.clear()
+        reads.clear()
         result = "ok"
         why = ""
         try:
@@ -267,7 +308,11 @@ async def visit_all(
             result = "refused"
         elif result == "ok" and issues:
             result = "errors"
-        results.append({"role": role, "page": path, "result": result, "why": why, "issues": issues})
+        if shots:
+            await page.screenshot(path=str(shots / f"{role}{path.replace('/', '_').replace('{', '').replace('}', '')}.png"))
+        results.append(
+            {"role": role, "page": path, "result": result, "why": why, "issues": issues, "answered": len(reads)}
+        )
     await page.close()
     return results
 
@@ -291,7 +336,7 @@ def print_report(results: list[dict[str, Any]], skipped: dict[str, str]) -> None
         print(f"\n== {role}")
         for row in rows:
             extra = f" ({row['why']})" if row["why"] else ""
-            print(f"  {labels[row['result']]:<16} {row['page']}{extra}")
+            print(f"  {labels[row['result']]:<16} {row['page']}{extra}  [{row['answered']} risposte]")
             for item in row["issues"]:
                 if item["kind"] == "page":
                     print(f"      errore della pagina: {item['answer']}")
@@ -301,7 +346,273 @@ def print_report(results: list[dict[str, Any]], skipped: dict[str, str]) -> None
                         print(f"        {item['query']}")
 
 
-async def main() -> int:
+class Fixture:
+    """What this run created, so that exactly that is removed at the end."""
+
+    def __init__(self) -> None:
+        self.run = secrets.token_hex(6)
+        self.org: str | None = None
+        self.users: dict[str, str] = {}  # role -> user id
+        self.emails: dict[str, str] = {}
+        self.passwords: dict[str, str] = {}  # in memory only, never printed or written
+        self.sessions: dict[str, dict[str, Any]] = {}
+
+
+class Preparation:
+    """The calls made with the service role key: accounts, the fake StreamHub, the cleanup."""
+
+    def __init__(self, url: str, service_key: str) -> None:
+        self.api = Backend(url, service_key)
+
+    def create_user(self, fixture: Fixture, role: str) -> None:
+        email = f"e2e-pages-{fixture.run}-{role}@{EMAIL_DOMAIN}"
+        password = secrets.token_urlsafe(24)
+        user = self.api.call(
+            "POST",
+            "/auth/v1/admin/users",
+            body={
+                "email": email,
+                "password": password,
+                "email_confirm": True,
+                "user_metadata": {"display_name": f"E2E {role}", "locale": "it"},
+            },
+        )
+        fixture.users[role], fixture.emails[role], fixture.passwords[role] = user["id"], email, password
+
+    def simulated_hub(self, publishable: Backend, org: str) -> list[str]:
+        """A fake StreamHub filled the way the Agent fills it; returns the ids of its ingressi."""
+        token = secrets.token_hex(32)
+        self.api.call(
+            "POST",
+            "/rest/v1/rpc/sim_create_hub",
+            body={"_org": org, "_token_hash": hashlib.sha256(token.encode()).hexdigest()},
+        )
+        as_agent = {AGENT_TOKEN_HEADER: token}
+        beat = publishable.call(
+            "POST",
+            "/rest/v1/rpc/agent_heartbeat",
+            body={"agent_version": "sim", "hub_status": "ok", "hub_last_error": None, "hub_info": None},
+            extra=as_agent,
+        )
+        if isinstance(beat, dict) and beat.get("error"):
+            raise RuntimeError(f"agent_heartbeat: {beat['error']}")
+
+        def ingresso(uid: str, index: int, live: bool) -> dict[str, Any]:
+            return {
+                "uid": uid,
+                "hub_index": index,
+                "display_name": f"E2E {index}",
+                "channel_status": 2 if live else 1,
+                "connection_status": 1,
+                "recorder_status": 1,
+                "quality": "good",
+                "state": {},
+            }
+
+        synced = publishable.call(
+            "POST",
+            "/rest/v1/rpc/agent_sync_state",
+            body={
+                "poll_ok": True,
+                "full": True,
+                "inputs": [ingresso("e2e-1", 1, True), ingresso("e2e-2", 2, False), ingresso("e2e-3", 3, False)],
+                "outputs": [
+                    {"kind": "sdi", "hub_key": "1", "name": "SDI 1", "status": 2, "input_uid": "e2e-1", "lockstate": False},
+                    {"kind": "ip", "hub_key": "e2e", "name": "IP 1", "status": 1, "input_uid": None, "mode": "RTMP"},
+                ],
+            },
+            extra=as_agent,
+        )
+        if not isinstance(synced, dict) or synced.get("error") or not synced.get("inputs"):
+            raise RuntimeError(f"agent_sync_state: {json.dumps(synced)[:200]}")
+        by_uid = {row["uid"]: row["id"] for row in synced["inputs"]}
+        return [by_uid["e2e-1"], by_uid["e2e-2"], by_uid["e2e-3"]]
+
+    # -- cleanup ---------------------------------------------------------------------------
+
+    def test_users(self) -> dict[str, str]:
+        """Every account whose address has the pattern of this script: id -> address."""
+        found: dict[str, str] = {}
+        page = 1
+        while True:
+            answer = self.api.call("GET", f"/auth/v1/admin/users?page={page}&per_page=200")
+            users = answer.get("users", []) if isinstance(answer, dict) else answer
+            for user in users:
+                if EMAIL_PATTERN.match(user.get("email") or ""):
+                    found[user["id"]] = user["email"]
+            if len(users) < 200:
+                return found
+            page += 1
+
+    def remove_org(self, org: str, test_user_ids: set[str]) -> None:
+        """Deletes an organization only when every member is a test account."""
+        members = self.api.call("GET", f"/rest/v1/memberships?select=user_id&org_id=eq.{org}")
+        strangers = [row["user_id"] for row in members if row["user_id"] not in test_user_ids]
+        if strangers:
+            raise RuntimeError(f"organization {org} has members that are not test accounts: left untouched")
+        try:
+            files = self.api.call("POST", f"/storage/v1/object/list/{PREVIEW_BUCKET}", body={"prefix": org, "limit": 1000})
+            names = [f"{org}/{item['name']}" for item in files or [] if item.get("id")]
+            if names:
+                self.api.call("DELETE", f"/storage/v1/object/{PREVIEW_BUCKET}", body={"prefixes": names})
+        except RuntimeError as error:
+            print(f"ATTENZIONE: miniature dell'organizzazione di prova non controllate: {error}")
+        self.api.call("DELETE", f"/rest/v1/organizations?id=eq.{org}")
+
+    def sweep(self, fixture: Fixture | None = None) -> list[str]:
+        """Removes this run's organization and accounts, plus anything an interrupted run left.
+
+        Returns what could not be removed (empty when everything is gone)."""
+        problems: list[str] = []
+        try:
+            users = self.test_users()
+        except RuntimeError as error:
+            users = {}
+            problems.append(f"elenco degli account: {error}")
+        if fixture:
+            for role, user_id in fixture.users.items():
+                users.setdefault(user_id, fixture.emails[role])
+        ids = set(users)
+
+        orgs: set[str] = {fixture.org} if fixture and fixture.org else set()
+        try:
+            named = self.api.call("GET", f"/rest/v1/organizations?select=id&name=like.{ORG_PREFIX}*")
+            orgs |= {row["id"] for row in named}
+            if ids:
+                joined = self.api.call(
+                    "GET", f"/rest/v1/memberships?select=org_id&user_id=in.({','.join(sorted(ids))})"
+                )
+                orgs |= {row["org_id"] for row in joined}
+        except RuntimeError as error:
+            problems.append(f"elenco delle organizzazioni: {error}")
+
+        for org in sorted(orgs):
+            try:
+                self.remove_org(org, ids)
+            except RuntimeError as error:
+                problems.append(f"organizzazione {org}: {error}")
+        for user_id, email in users.items():
+            try:
+                self.api.call("DELETE", f"/auth/v1/admin/users/{user_id}")
+            except RuntimeError as error:
+                problems.append(f"account {email}: {error}")
+
+        # Prove it: nothing of this script may still exist.
+        try:
+            for org in sorted(orgs):
+                if self.api.call("GET", f"/rest/v1/organizations?select=id&id=eq.{org}"):
+                    problems.append(f"organizzazione {org}: esiste ancora")
+            for email in self.test_users().values():
+                problems.append(f"account {email}: esiste ancora")
+            if ids:
+                left = self.api.call("GET", f"/rest/v1/profiles?select=id&id=in.({','.join(sorted(ids))})")
+                problems += [f"profilo {row['id']}: esiste ancora" for row in left]
+        except RuntimeError as error:
+            problems.append(f"controllo finale: {error}")
+        return problems
+
+
+def prepare(fixture: Fixture, setup: Preparation, backend: Backend) -> dict[str, dict[str, Any]]:
+    """Builds the test organization; returns what each role can open."""
+    for role in ROLES:
+        setup.create_user(fixture, role)
+
+    def enter(role: str) -> dict[str, Any]:
+        session, _ = backend.sign_in(role, fixture.emails[role], fixture.passwords[role], "")
+        fixture.sessions[role] = session
+        return session
+
+    # The owner creates the organization and invites the others, exactly as in the app.
+    owner = enter("owner")["access_token"]
+    fixture.org = backend.call(
+        "POST", "/rest/v1/rpc/create_organization", owner, {"_name": f"{ORG_PREFIX}{fixture.run}"}
+    )
+    for role in ROLES[1:]:
+        invitation = backend.call(
+            "POST",
+            "/rest/v1/rpc/create_invitation",
+            owner,
+            {"_org": fixture.org, "_email": fixture.emails[role], "_role": role},
+        )
+        backend.call("POST", "/rest/v1/rpc/accept_invitation", enter(role)["access_token"], {"_token": invitation["token"]})
+
+    inputs = setup.simulated_hub(backend, fixture.org)
+    # The operatore sees only the ingressi assigned to them.
+    backend.call(
+        "POST",
+        "/rest/v1/input_assignments",
+        owner,
+        {"org_id": fixture.org, "input_id": inputs[0], "user_id": fixture.users["operatore"]},
+    )
+
+    facts: dict[str, dict[str, Any]] = {}
+    for role in ROLES:
+        token = fixture.sessions[role]["access_token"]
+        facts[role] = backend.facts(token)
+        if facts[role]["roles"] != [role]:
+            raise RuntimeError(f"{role}: the account has roles {facts[role]['roles']}")
+        # Control: a read nobody may make. If it is not refused, this is not a real person's
+        # session (or the Agent token became readable) and an "ok" below would mean nothing.
+        status, body = backend.probe(f"/rest/v1/agents?select={FORBIDDEN_COLUMN}&limit=1", token)
+        if classify(status, body) != "refused":
+            raise RuntimeError(f"{role}: agents.{FORBIDDEN_COLUMN} was not refused ({status})")
+    print(f"Controllo: agents.{FORBIDDEN_COLUMN} rifiutato a tutti i {len(ROLES)} ruoli.")
+    return facts
+
+
+async def visit_roles(
+    fixture: Fixture, facts: dict[str, dict[str, Any]], *, app_url: str, backend_url: str, storage_key: str
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    results: list[dict[str, Any]] = []
+    skipped: dict[str, str] = {}
+    shots = Path(os.environ["E2E_SHOTS"]) if os.environ.get("E2E_SHOTS") else None
+    if shots:
+        shots.mkdir(parents=True, exist_ok=True)
+
+    # A stop from outside cancels only this task: the browser's own tasks stay alive, so it can
+    # still be closed, and the cleanup of the database runs right after.
+    loop = asyncio.get_running_loop()
+    task = asyncio.current_task()
+    assert task is not None
+    for number in STOP_SIGNALS:
+        loop.add_signal_handler(number, task.cancel)
+
+    async def close(what: Awaitable[Any]) -> None:
+        # Closing the browser must never stand between a failure and the cleanup.
+        try:
+            await asyncio.wait_for(asyncio.shield(what), 10)
+        except BaseException:  # noqa: BLE001
+            pass
+
+    playwright = await async_playwright().start()
+    browser = None
+    try:
+        browser = await playwright.chromium.launch(headless=True)
+        for role in ROLES:
+            context = await browser.new_context(viewport={"width": 1280, "height": 1800})
+            try:
+                results += await visit_all(
+                    context,
+                    app_url=app_url,
+                    backend_url=backend_url,
+                    storage_key=storage_key,
+                    session=fixture.sessions[role],
+                    role=role,
+                    facts=facts[role],
+                    shots=shots,
+                )
+            except Exception as error:  # noqa: BLE001 - a role that cannot be tested is reported, not hidden
+                skipped[role] = str(error).split("\n")[0][:300]
+            finally:
+                await close(context.close())
+    finally:
+        if browser:
+            await close(browser.close())
+        await close(playwright.stop())
+    return results, skipped
+
+
+def main() -> int:
     gaps = missing_pages()
     if gaps:
         print("Pagine non coperte da questo test, aggiungile a PAGES:", ", ".join(gaps))
@@ -309,60 +620,68 @@ async def main() -> int:
 
     backend_url = os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or ""
     key = os.environ.get("SUPABASE_PUBLISHABLE_KEY") or os.environ.get("VITE_SUPABASE_PUBLISHABLE_KEY") or ""
+    service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or ""
     app_url = (os.environ.get("E2E_APP_URL") or "http://localhost:8080").rstrip("/")
-    if not backend_url or not key:
-        print("Mancano SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY.")
+    if not backend_url or not key or not service_key:
+        print("Mancano SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY o SUPABASE_SERVICE_ROLE_KEY.")
         return 2
     storage_key = f"sb-{backend_url.split('//')[1].split('.')[0]}-auth-token"
     backend = Backend(backend_url, key)
+    setup = Preparation(backend_url, service_key)
 
+    # A stop from outside becomes an exception, so that the cleanup below still runs.
+    def stop(*_: Any) -> None:
+        raise KeyboardInterrupt
+
+    for number in STOP_SIGNALS:
+        signal.signal(number, stop)
+
+    leftovers = setup.sweep()
+    if leftovers:
+        print("Resti di un'esecuzione precedente non rimossi, il test non parte:")
+        for line in leftovers:
+            print("  " + line)
+        return 2
+
+    fixture = Fixture()
     results: list[dict[str, Any]] = []
     skipped: dict[str, str] = {}
-    async with async_playwright() as playwright:
-        browser = await playwright.chromium.launch(headless=True)
-        for role in ROLES:
-            prefix = f"E2E_{role.upper()}_"
-            email, password = os.environ.get(prefix + "EMAIL", ""), os.environ.get(prefix + "PASSWORD", "")
-            if not email or not password:
-                if role in REQUIRED_ROLES:
-                    skipped[role] = f"mancano {prefix}EMAIL e {prefix}PASSWORD"
-                continue
-            cleanup: Callable[[], None] = lambda: None
-            try:
-                session, cleanup = backend.sign_in(role, email, password, os.environ.get(prefix + "TOTP_SECRET", ""))
-                facts = backend.facts(session["access_token"])
-                if facts["roles"] != [role]:
-                    raise RuntimeError(f"the account has roles {facts['roles']}, expected only {role}")
-                context = await browser.new_context(viewport={"width": 1280, "height": 1800})
-                try:
-                    results += await visit_all(
-                        context,
-                        app_url=app_url,
-                        backend_url=backend_url,
-                        storage_key=storage_key,
-                        session=session,
-                        role=role,
-                        facts=facts,
-                    )
-                finally:
-                    await context.close()
-            except Exception as error:  # noqa: BLE001 - a role that cannot be tested is reported, not hidden
-                skipped[role] = str(error)[:300]
-            finally:
-                try:
-                    cleanup()
-                except Exception as error:  # noqa: BLE001
-                    print(f"ATTENZIONE: l'app di autenticazione temporanea di {role} non è stata rimossa: {error}")
-        await browser.close()
+    failure = ""
+    try:
+        facts = prepare(fixture, setup, backend)
+        print(f"Preparazione: organizzazione di prova e {len(fixture.users)} utenti temporanei creati.")
+        results, skipped = asyncio.run(
+            visit_roles(fixture, facts, app_url=app_url, backend_url=backend_url, storage_key=storage_key)
+        )
+    except (KeyboardInterrupt, asyncio.CancelledError):
+        failure = "esecuzione interrotta"
+    except Exception as error:  # noqa: BLE001 - reported after the cleanup
+        failure = str(error).split("\n")[0][:300]
+    finally:
+        for number in STOP_SIGNALS:
+            signal.signal(number, signal.SIG_IGN)
+        problems = setup.sweep(fixture)
+        if problems:
+            print("\nPULIZIA INCOMPLETA:")
+            for line in problems:
+                print("  " + line)
+        else:
+            print("\nPulizia: organizzazione di prova e utenti temporanei cancellati (controllato).")
 
+    if failure:
+        print(f"\nIL TEST NON È ARRIVATO IN FONDO: {failure}")
     print_report(results, skipped)
     report = os.environ.get("E2E_REPORT")
     if report:
-        Path(report).write_text(json.dumps({"results": results, "skipped": skipped}, indent=2))
+        Path(report).write_text(
+            json.dumps({"results": results, "skipped": skipped, "failure": failure, "cleanup": problems}, indent=2)
+        )
+    if failure or problems or skipped:
+        return 2
     if any(row["result"] in ("refused", "errors", "broken", "moved") for row in results):
         return 1
-    return 2 if skipped else 0
+    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main()))
+    sys.exit(main())
