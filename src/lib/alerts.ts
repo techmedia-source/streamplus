@@ -198,17 +198,34 @@ export function alertStatus(
   return alert.acknowledged_at ? "taken" : "open";
 }
 
-/** Events that are a moment, not a condition: nothing ends them, they are closed by hand. */
-export const MANUAL_CLOSE_EVENTS: readonly AlertEvent[] = ["live.dropped", "command.no_response"];
+/**
+ * Whether each event is a condition that lasts (true) or a moment (false), as read from the
+ * database table `alert_event_kinds`: the only place that says it. The app keeps no list.
+ */
+export type AlertEventKinds = ReadonlyMap<string, boolean>;
+
+export const ALERT_EVENT_UNCLASSIFIED = "alert_event_unclassified";
+
+/** Strict reading, for checks: an event missing from the classification is an error. */
+export function alertEventLasting(kinds: AlertEventKinds, event: string): boolean {
+  const lasting = kinds.get(event);
+  if (lasting === undefined) throw new Error(ALERT_EVENT_UNCLASSIFIED);
+  return lasting;
+}
 
 /**
- * What closing by hand does. Mirror of the database function `close_alert`: a momentary event
- * is closed at once, anything else is silenced until its condition ends.
+ * What closing by hand does: a momentary event is closed at once, a condition that lasts is
+ * silenced until it ends. Like `close_alert`, an event missing from the classification is
+ * treated as lasting. `undefined` until the classification has been read: no control is shown.
  */
 export type AlertCloseKind = "close" | "silence";
 
-export function alertCloseKind(event: string): AlertCloseKind {
-  return (MANUAL_CLOSE_EVENTS as readonly string[]).includes(event) ? "close" : "silence";
+export function alertCloseKind(
+  kinds: AlertEventKinds | undefined,
+  event: string,
+): AlertCloseKind | undefined {
+  if (!kinds) return undefined;
+  return kinds.get(event) === false ? "close" : "silence";
 }
 
 /** The note of who silences or closes by hand is required. */

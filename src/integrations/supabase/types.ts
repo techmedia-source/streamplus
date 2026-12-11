@@ -282,6 +282,22 @@ export type Database = {
           },
         ]
       }
+      alert_event_kinds: {
+        Row: {
+          event: string
+          lasting: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          event: string
+          lasting: boolean
+        }
+        Update: {
+          event?: string
+          lasting?: boolean
+        }
+        Relationships: []
+      }
       alert_rules: {
         Row: {
           active_from: string | null
@@ -327,6 +343,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "alert_rules_event_fkey"
+            columns: ["event"]
+            isOneToOne: false
+            referencedRelation: "alert_event_kinds"
+            referencedColumns: ["event"]
+          },
           {
             foreignKeyName: "alert_rules_org_id_fkey"
             columns: ["org_id"]

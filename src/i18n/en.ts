@@ -658,6 +658,7 @@ export const en: Record<MessageKey, string> = {
   "rules.err.roles": "Pick at least one role.",
   "adminlog.action.alertRuleUpdated": "Alert rule changed",
   "adminlog.action.alertClosed": "Alert closed",
+  "adminlog.action.alertUnclassified": "Unclassified alert event",
   "adminlog.field.enabled": "State",
   "adminlog.field.threshold": "Threshold",
   "adminlog.field.durationS": "Duration",

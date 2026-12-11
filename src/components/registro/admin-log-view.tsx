@@ -16,7 +16,7 @@ import {
   type AdminLogFilters,
   type AdminLogRow,
 } from "@/lib/admin-log";
-import { alertTitleKey, SYSTEM_CLOSE_REASONS, type SystemCloseReason } from "@/lib/alerts";
+import { alertTitleKey, isAlertEvent, SYSTEM_CLOSE_REASONS, type SystemCloseReason } from "@/lib/alerts";
 import { fetchAdminLogForExport, useAdminLog, useAdminLogUsers } from "@/lib/admin-log-data";
 import {
   csvDelimiter,
@@ -132,7 +132,7 @@ export function AdminLog({ orgId, scope }: { orgId: string; scope: Exclude<Comma
     if (change.field === "enabled") return t(value === "true" ? "rule.on" : "rule.off");
     if (change.field === "threshold") return `${value}%`;
     if (change.field === "duration_s") return `${value} s`;
-    if (change.field === "alert") return t(alertTitleKey(value));
+    if (change.field === "alert") return isAlertEvent(value) ? t(alertTitleKey(value)) : value;
     if (change.field === "reason" && (SYSTEM_CLOSE_REASONS as readonly string[]).includes(value)) {
       return t(`alert.reason.${value as SystemCloseReason}` as MessageKey);
     }

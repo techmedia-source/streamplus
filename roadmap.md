@@ -128,7 +128,7 @@ Fatto (via libera dell'11/12/2026): agents.dry_run e agents.started_at, agent_he
 
 ## Correzioni e regole di allarme (prompt 10, 11/12/2026)
 - [x] Test delle scritture per ruolo (e2e/writes_by_role.py): 38 azioni × 5 ruoli, 190 tentativi, nessuna differenza dall'atteso; account e organizzazione di prova cancellati. Tabella mandata all'utente.
-- [ ] In attesa del via libera dell'utente sull'elenco di funzioni e colonne: rifiuto agent_offline, rimozione dello StreamHub simulato di TechMedia, regole di allarme configurabili, nuova regola "StreamHub non raggiungibile".
+- [x] Applicato con il via libera: rifiuto agent_offline, rimozione dello StreamHub simulato di TechMedia, regole di allarme configurabili, nuova regola "StreamHub non raggiungibile".
 - [x] Via libera ricevuto (11/12/2026): comando del simulato resta nel Registro; hub.unreachable aperto e chiuso in agent_heartbeat. Migrazione dell'elenco approvato applicata.
 - [x] agents_close_hub_alert applicata: chiusura con motivo nell'allarme e nel Registro.
 - [x] StreamHub simulato di TechMedia rimosso (0 StreamHub, ingressi, uscite, Agent; 7 miniature rimaste cancellate); il comando resta nel Registro senza StreamHub.
@@ -138,3 +138,8 @@ Fatto (via libera dell'11/12/2026): agents.dry_run e agents.started_at, agent_he
 - [ ] Non provato: la nuova regola con l'Agent vero e uno StreamHub davvero scollegato; la notifica push di questo allarme su un telefono.
 - [ ] Simulatore: il guasto "StreamHub non risponde" non apre l'allarme "StreamHub non raggiungibile", perché gli StreamHub simulati ne sono esclusi come per "Agent non raggiungibile".
 - [x] Aperture per ruolo: 85 (17 pagine × 5 ruoli) tutte ok, nuova pagina Allarmi con 7 regole per owner/admin e avviso di accesso per gli altri; avviso comandi verificato nel dettaglio.
+
+## Eventi che durano in un solo punto (11/12/2026)
+- [x] Tabella alert_event_kinds letta da raise_alert, close_alert e dall'app; alert_rules.event collegata alla tabella.
+- [x] Evento non classificato: nessun errore, trattato come "che dura", riga alert.unclassified nel Registro.
+- [x] Prova annullata e2e/sql/alert_event_kinds.sql superata (battito riuscito, allarme aperto, riga nel Registro).

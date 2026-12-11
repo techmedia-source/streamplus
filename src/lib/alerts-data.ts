@@ -3,7 +3,7 @@ import { useEffect } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 
-import { ALERT_HISTORY_LIMIT, type AlertRow, type RuleValues } from "./alerts";
+import { ALERT_HISTORY_LIMIT, type AlertEventKinds, type AlertRow, type RuleValues } from "./alerts";
 
 const COLUMNS =
   "id, org_id, event, input_id, streamhub_id, input_label, streamhub_label, payload, opened_at, acknowledged_by, acknowledged_by_name, acknowledged_at, resolved_at, resolved_by_name, silenced_at, silenced_by_name, close_note";
@@ -97,6 +97,19 @@ export function useCloseAlert(orgId: string) {
       if (error) throw error;
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: alertsKey(orgId) }),
+  });
+}
+
+/** Which events last, from the one table that says it; it changes only with a database migration. */
+export function useAlertEventKinds() {
+  return useQuery({
+    queryKey: ["alert-event-kinds"],
+    queryFn: async (): Promise<AlertEventKinds> => {
+      const { data, error } = await supabase.from("alert_event_kinds").select("event, lasting");
+      if (error) throw error;
+      return new Map(data.map((row) => [row.event, row.lasting]));
+    },
+    staleTime: Infinity,
   });
 }
 

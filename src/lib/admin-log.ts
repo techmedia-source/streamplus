@@ -23,6 +23,7 @@ export const ADMIN_ACTIONS = [
   "org.deletion_cancelled",
   "alert_rule.updated",
   "alert.closed",
+  "alert.unclassified",
 ] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 
@@ -48,6 +49,7 @@ const actionKeys: Record<AdminAction, MessageKey> = {
   "org.deletion_cancelled": "adminlog.action.deletionCancelled",
   "alert_rule.updated": "adminlog.action.alertRuleUpdated",
   "alert.closed": "adminlog.action.alertClosed",
+  "alert.unclassified": "adminlog.action.alertUnclassified",
 };
 
 export function adminActionKey(action: string): MessageKey | null {

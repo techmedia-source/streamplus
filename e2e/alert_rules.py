@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import sys
 import time
@@ -116,6 +117,36 @@ class Scenario:
         if not made.get("ok"):
             raise RuntimeError(f"register_agent: {made.get('error')}")
         return made["token"]
+
+    def classification(self) -> None:
+        """One place says which events last: every rule event and every event the app knows is in it."""
+        print("\nClassificazione degli eventi (alert_event_kinds)", flush=True)
+        kinds = {
+            row["event"]: row["lasting"]
+            for row in self.b.call("GET", "/rest/v1/alert_event_kinds?select=event,lasting", self.token["regia"])
+        }
+        self.c.add(bool(kinds) and all(isinstance(v, bool) for v in kinds.values()), "la regia legge la classificazione", f"{len(kinds)} eventi")
+        viewer = self.b.call("GET", "/rest/v1/alert_event_kinds?select=event", self.token["viewer"])
+        self.c.add(len(viewer) == len(kinds), "il viewer legge la stessa classificazione", f"{len(viewer)} eventi")
+        rules = {row["event"] for row in self.b.call("GET", f"/rest/v1/alert_rules?select=event&org_id=eq.{self.org}", self.token["owner"])}
+        missing = sorted(rules - kinds.keys())
+        self.c.add(bool(rules) and not missing, "ogni evento delle regole è classificato", "alert_event_unclassified " + ",".join(missing) if missing else f"{len(rules)} regole")
+        source = (Path(__file__).resolve().parent.parent / "src/lib/alerts.ts").read_text()
+        block = re.search(r"export const ALERT_EVENT = \{(.*?)\} as const", source, re.S)
+        app = set(re.findall(r':\s*"([a-z_.]+)"', block.group(1))) if block else set()
+        self.c.add(bool(app) and app == set(kinds), "l'app e la tabella conoscono gli stessi eventi",
+                   "" if app == set(kinds) else f"solo app: {sorted(app - kinds.keys())}, solo tabella: {sorted(kinds.keys() - app)}")
+        lasting = sorted(event for event, value in kinds.items() if value)
+        self.c.add(lasting == sorted(["unit.disconnected", "loss.high", "output.error", "agent.offline", "hub.unreachable"]),
+                   "durano i cinque eventi decisi", ", ".join(lasting))
+        for role in ("owner", "admin"):
+            added = refusal(self.b, "POST", "/rest/v1/alert_event_kinds", self.token[role], {"event": "zz.e2e", "lasting": True})
+            changed = refusal(self.b, "PATCH", "/rest/v1/alert_event_kinds?event=eq.live.dropped", self.token[role], {"lasting": True})
+            removed = refusal(self.b, "DELETE", "/rest/v1/alert_event_kinds?event=eq.live.dropped", self.token[role], None)
+            self.c.add(all(answer.startswith("42501") for answer in (added, changed, removed)),
+                       f"{role} non può scrivere la classificazione", f"{added[:5]} {changed[:5]} {removed[:5]}")
+        after = {row["event"]: row["lasting"] for row in self.b.call("GET", "/rest/v1/alert_event_kinds?select=event,lasting", self.token["regia"])}
+        self.c.add(after == kinds, "la classificazione è rimasta uguale")
 
     def unreachable_until_open(self, agent_token: str, hub: str, duration: int, label: str) -> bool:
         """Reports the StreamHub unreachable until the alert opens; True when on time."""
@@ -271,6 +302,7 @@ def main() -> int:
     try:
         prepare(fixture, setup, backend)
         scenario = Scenario(fixture, setup, backend, checks)
+        scenario.classification()
         scenario.limits_and_log()
         scenario.silent_agent()
         scenario.hub_unreachable()

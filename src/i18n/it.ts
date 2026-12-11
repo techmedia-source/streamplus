@@ -669,6 +669,7 @@ export const it = {
   "rules.err.roles": "Scegli almeno un ruolo.",
   "adminlog.action.alertRuleUpdated": "Regola di allarme modificata",
   "adminlog.action.alertClosed": "Allarme chiuso",
+  "adminlog.action.alertUnclassified": "Evento di allarme non classificato",
   "adminlog.field.enabled": "Stato",
   "adminlog.field.threshold": "Soglia",
   "adminlog.field.durationS": "Durata",

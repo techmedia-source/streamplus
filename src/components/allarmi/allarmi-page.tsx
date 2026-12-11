@@ -17,7 +17,7 @@ import {
   systemCloseReason,
   type AlertRow,
 } from "@/lib/alerts";
-import { useAcknowledgeAlert, useAlerts, useCloseAlert } from "@/lib/alerts-data";
+import { useAcknowledgeAlert, useAlertEventKinds, useAlerts, useCloseAlert } from "@/lib/alerts-data";
 import type { OrgRole } from "@/lib/roles";
 import { commandLabelKey } from "@/lib/command-text";
 import { errorKey } from "@/lib/errors";
@@ -38,6 +38,8 @@ function Alarms({ orgId, role }: { orgId: string; role: OrgRole | undefined }) {
   const { open, silenced, history } = splitAlerts(alerts.data ?? []);
   const [closingId, setClosingId] = useState<string | null>(null);
   const closingAlert = (alerts.data ?? []).find((row) => row.id === closingId) ?? null;
+  const kinds = useAlertEventKinds().data;
+  const closingKind = closingAlert ? alertCloseKind(kinds, closingAlert.event) : undefined;
 
   const number = (value: number, digits = 0) =>
     new Intl.NumberFormat(localeTag, { maximumFractionDigits: digits }).format(value);
@@ -75,6 +77,7 @@ function Alarms({ orgId, role }: { orgId: string; role: OrgRole | undefined }) {
 
   const card = (alert: AlertRow) => {
     const reason = systemCloseReason(alert);
+    const closeKind = alertCloseKind(kinds, alert.event);
     return (
     <li key={alert.id}>
       <AlertCard
@@ -95,8 +98,8 @@ function Alarms({ orgId, role }: { orgId: string; role: OrgRole | undefined }) {
         silencedBy={alert.silenced_by_name}
         silencedAt={time(alert.silenced_at)}
         note={reason ? null : alert.close_note}
-        closeKind={alertCloseKind(alert.event)}
-        onClose={mayClose ? () => setClosingId(alert.id) : undefined}
+        closeKind={closeKind}
+        onClose={mayClose && closeKind ? () => setClosingId(alert.id) : undefined}
       />
     </li>
     );
@@ -162,14 +165,14 @@ function Alarms({ orgId, role }: { orgId: string; role: OrgRole | undefined }) {
         </>
       )}
 
-      {closingAlert ? (
+      {closingAlert && closingKind ? (
         <AlertNoteSheet
           key={closingAlert.id}
           open
           onOpenChange={(next) => {
             if (!next) setClosingId(null);
           }}
-          kind={alertCloseKind(closingAlert.event)}
+          kind={closingKind}
           subject={[t(alertTitleKey(closingAlert.event)), closingAlert.input_label, closingAlert.streamhub_label]
             .filter(Boolean)
             .join(" · ")}

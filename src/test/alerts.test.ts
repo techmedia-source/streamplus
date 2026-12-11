@@ -5,7 +5,9 @@ import {
   alertBadge,
   alertNumbers,
   alertReaches,
+  ALERT_EVENT_UNCLASSIFIED,
   alertCloseKind,
+  alertEventLasting,
   alertStatus,
   isAlertNoteValid,
   canCloseAlert,
@@ -87,12 +89,23 @@ describe("alerts", () => {
   });
 
   it("silences a condition that lasts and closes a momentary event", () => {
-    expect(alertCloseKind("unit.disconnected")).toBe("silence");
-    expect(alertCloseKind("loss.high")).toBe("silence");
-    expect(alertCloseKind("output.error")).toBe("silence");
-    expect(alertCloseKind("agent.offline")).toBe("silence");
-    expect(alertCloseKind("live.dropped")).toBe("close");
-    expect(alertCloseKind("command.no_response")).toBe("close");
+    const kinds = new Map([
+      ["unit.disconnected", true],
+      ["live.dropped", false],
+    ]);
+    expect(alertCloseKind(kinds, "unit.disconnected")).toBe("silence");
+    expect(alertCloseKind(kinds, "live.dropped")).toBe("close");
+  });
+
+  it("shows no way to close until the classification has been read", () => {
+    expect(alertCloseKind(undefined, "live.dropped")).toBeUndefined();
+  });
+
+  it("treats an unclassified event as lasting, and the strict reading refuses it", () => {
+    const kinds = new Map([["live.dropped", false]]);
+    expect(alertCloseKind(kinds, "something.new")).toBe("silence");
+    expect(() => alertEventLasting(kinds, "something.new")).toThrow(ALERT_EVENT_UNCLASSIFIED);
+    expect(alertEventLasting(kinds, "live.dropped")).toBe(false);
   });
 
   it("requires a note of 3 to 500 characters to silence or close by hand", () => {
@@ -250,7 +263,6 @@ describe("alert rule settings", () => {
   it("StreamHub unreachable starts at 30 seconds for owner, admin and regia", () => {
     expect(DEFAULT_ALERT_RULES["hub.unreachable"]).toEqual({ threshold: null, durationS: 30 });
     expect(HUB_UNREACHABLE_ROLES).toEqual(["owner", "admin", "regia"]);
-    expect(alertCloseKind("hub.unreachable")).toBe("silence");
   });
 
   it("reads a stored rule back into the same values", () => {
