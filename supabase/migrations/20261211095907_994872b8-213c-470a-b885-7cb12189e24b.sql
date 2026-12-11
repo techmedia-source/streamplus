@@ -1,0 +1,1 @@
+grant select (revoked_at, registered_at) on public.agents to authenticated;
