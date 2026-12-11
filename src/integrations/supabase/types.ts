@@ -214,6 +214,7 @@ export type Database = {
           dry_run: boolean | null
           hub_last_error: string | null
           hub_status: Database["public"]["Enums"]["hub_status"] | null
+          hub_unreachable_since: string | null
           id: string
           last_poll_at: string | null
           last_seen_at: string | null
@@ -232,6 +233,7 @@ export type Database = {
           dry_run?: boolean | null
           hub_last_error?: string | null
           hub_status?: Database["public"]["Enums"]["hub_status"] | null
+          hub_unreachable_since?: string | null
           id?: string
           last_poll_at?: string | null
           last_seen_at?: string | null
@@ -249,6 +251,7 @@ export type Database = {
           dry_run?: boolean | null
           hub_last_error?: string | null
           hub_status?: Database["public"]["Enums"]["hub_status"] | null
+          hub_unreachable_since?: string | null
           id?: string
           last_poll_at?: string | null
           last_seen_at?: string | null

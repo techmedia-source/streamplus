@@ -83,6 +83,7 @@ PAGES: dict[str, str] = {
     "altro_.impostazioni_.streamhub.tsx": "/altro/impostazioni/streamhub",
     "altro_.impostazioni_.nomi.tsx": "/altro/impostazioni/nomi",
     "altro_.impostazioni_.assegnazioni.tsx": "/altro/impostazioni/assegnazioni",
+    "altro_.impostazioni_.allarmi.tsx": "/altro/impostazioni/allarmi",
     "altro_.streamhub.$hubId.installazione.tsx": "/altro/streamhub/{hub}/installazione",
 }
 
@@ -314,6 +315,23 @@ async def visit_all(
                             await expect(unlocated.get_by_role("button").filter(has_text=name)).to_be_visible()
                         for name in ("E2E 3", "E2E 4", "E2E 5"):
                             await expect(page.get_by_role("button", name=f"Apri {name} · Offline / dati fermi", exact=True)).to_have_count(0)
+            if path == "/altro/impostazioni/allarmi":
+                forms = page.locator("[data-rule-form]")
+                if role in ("owner", "admin"):
+                    await expect(forms).to_have_count(7)
+                    # The two alerts that say the system is blind have no on/off control.
+                    await expect(page.locator("[data-rule-locked]")).to_have_count(2)
+                    for event in ("agent.offline", "hub.unreachable"):
+                        await expect(page.locator(f"[data-rule-form='{event}'] input[name='enabled']")).to_have_count(0)
+                    await expect(page.locator("[data-rule-form='loss.high'] input[name='threshold']")).to_have_value("5")
+                    await expect(page.locator("[data-rule-form='hub.unreachable'] input[name='duration']")).to_have_value("30")
+                else:
+                    await expect(forms).to_have_count(0)
+                    await expect(page.get_by_text("Il tuo ruolo non prevede l'accesso a questa pagina.", exact=True)).to_be_visible()
+            if path == "/dirette/{input}" and role in ("owner", "admin", "regia"):
+                # The fake Agent stopped reporting long ago: controls stay visible, switched off.
+                await expect(page.locator("[data-agent-offline='notice']").first).to_be_visible()
+                await expect(page.get_by_text("Agent non raggiungibile: comandi non disponibili", exact=True).first).to_be_visible()
             if not re.search(re.escape(address.split("?")[0]) + r"($|\?)", page.url):
                 result, why = "moved", page.url[len(app_url) :]
         except Exception as error:  # noqa: BLE001 - every failure is a line of the report
@@ -381,6 +399,8 @@ class Preparation:
 
     def __init__(self, url: str, service_key: str) -> None:
         self.api = Backend(url, service_key)
+        # Token of the fake Agent, in memory only: commands need an Agent that keeps reporting.
+        self.sim_token = ""
 
     def create_user(self, fixture: Fixture, role: str) -> None:
         email = f"e2e-pages-{fixture.run}-{role}@{EMAIL_DOMAIN}"
@@ -400,6 +420,7 @@ class Preparation:
     def simulated_hub(self, publishable: Backend, org: str) -> list[str]:
         """A fake StreamHub filled the way the Agent fills it; returns the ids of its ingressi."""
         token = secrets.token_hex(32)
+        self.sim_token = token
         self.api.call(
             "POST",
             "/rest/v1/rpc/sim_create_hub",

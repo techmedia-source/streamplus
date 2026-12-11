@@ -14,6 +14,7 @@ import {
   CommandLogList,
   CommandSnippet,
   CommandStatusRow,
+  AgentOfflineNotice,
   DryRunNotice,
   CommandToast,
   ConfirmSheet,
@@ -1212,6 +1213,14 @@ export function CatalogPage() {
               closeKind="silence"
             />
             <AlertCard
+              title={t("alert.event.hubUnreachable")}
+              subject="StreamHub Milano"
+              openedAt="10/12, 20:12:30"
+              status="resolved"
+              resolvedAt="10/12, 20:20:02"
+              closeReason={t("alert.reason.streamhub_removed")}
+            />
+            <AlertCard
               title={t("alert.event.liveDropped")}
               subject="Inviata Senato · StreamHub Roma"
               openedAt="10/12, 20:39:52"
@@ -1321,6 +1330,13 @@ export function CatalogPage() {
               <DryRunNotice variant="label" />
             </div>
             <DryRunNotice />
+            <CommandButton label={t("cmd.liveStart")} icon={Play} tone="primary" disabled onPress={() => {}} />
+          </div>
+        </Showcase>
+
+        <Showcase title="AgentOfflineNotice" description={t("catalog.agentOffline.desc")}>
+          <div className="grid max-w-100 gap-3">
+            <AgentOfflineNotice />
             <CommandButton label={t("cmd.liveStart")} icon={Play} tone="primary" disabled onPress={() => {}} />
           </div>
         </Showcase>

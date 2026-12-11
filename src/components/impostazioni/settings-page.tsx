@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Server, Tag, UserRoundCheck, UsersRound } from "lucide-react";
+import { ArrowRight, BellRing, Server, Tag, UserRoundCheck, UsersRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { useAccess } from "@/components/account/access-context";
@@ -40,6 +40,9 @@ export function SettingsPage() {
             </Link>
             <Link to="/altro/impostazioni/nomi" className={rowClass}>
               <RowBody icon={Tag} title={t("settings.names")} body={t("settings.names.body")} />
+            </Link>
+            <Link to="/altro/impostazioni/allarmi" className={rowClass}>
+              <RowBody icon={BellRing} title={t("settings.alerts")} body={t("settings.alerts.body")} />
             </Link>
             <Link to="/altro/organizzazione" className={rowClass}>
               <RowBody

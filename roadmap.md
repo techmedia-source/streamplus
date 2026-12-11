@@ -51,7 +51,7 @@ Fatto (10 dicembre 2026, sera): logo vivo con regola unica in ordine di priorit�
 - [ ] Specifica dell'Agent, in aggiunta: invia gli eventi live.dropped, unit.disconnected, loss.high (con value e duration_s), output.error (con key = uscita) a dispatch-alerts con la chiave di servizio, e payload.resolved = true quando la condizione rientra; scrive lo stato "running" quando prende in carico un comando.
 - [ ] Contatto per le notifiche (VAPID_SUBJECT, un indirizzo mailto: dell'organizzazione): oggi si usa l'indirizzo del progetto Supabase.
 - [ ] Miniature di un'organizzazione cancellata: i file nel bucket previews restano e vanno eliminati a parte.
-- [ ] Regole di allarme: oggi si accendono e spengono; soglia, durata, fascia oraria e destinatari esistono nel database ma non hanno ancora una schermata di modifica.
+- [x] Regole di allarme modificabili in Altro → Impostazioni → Allarmi (11/12/2026).
 - [ ] Simulatore: nessun guasto per "uscita in errore"; la prova dei nuovi guasti richiede l'account vero.
 - [ ] Conferme dell'utente: "Comando senza risposta" come sesta regola di default; esito in ritardo accettato una sola volta; "Ci penso io" non annullabile e sposta l'allarme nello storico; logo vivo grigio appena uno StreamHub ha dati fermi; Agent offline segnalato dopo 60 s.
 
@@ -125,3 +125,12 @@ Fatto (via libera dell'11/12/2026): agents.dry_run e agents.started_at, agent_he
 ## Correzioni e regole di allarme (prompt 10, 11/12/2026)
 - [x] Test delle scritture per ruolo (e2e/writes_by_role.py): 38 azioni × 5 ruoli, 190 tentativi, nessuna differenza dall'atteso; account e organizzazione di prova cancellati. Tabella mandata all'utente.
 - [ ] In attesa del via libera dell'utente sull'elenco di funzioni e colonne: rifiuto agent_offline, rimozione dello StreamHub simulato di TechMedia, regole di allarme configurabili, nuova regola "StreamHub non raggiungibile".
+- [x] Via libera ricevuto (11/12/2026): comando del simulato resta nel Registro; hub.unreachable aperto e chiuso in agent_heartbeat. Migrazione dell'elenco approvato applicata.
+- [x] agents_close_hub_alert applicata: chiusura con motivo nell'allarme e nel Registro.
+- [x] StreamHub simulato di TechMedia rimosso (0 StreamHub, ingressi, uscite, Agent; 7 miniature rimaste cancellate); il comando resta nel Registro senza StreamHub.
+- [x] App: avviso "Agent non raggiungibile: comandi non disponibili" in Dirette, Mappa e Regia; pagina Altro → Impostazioni → Allarmi; Notifiche mostra le regole in sola lettura con il link alla pagina; Registro con modifiche alle regole e chiusure con motivo.
+- [x] Test sul database reale con utenti temporanei: e2e/alert_rules.py 47 controlli superati (apertura a 31,9 s con durata 30 s; 5,4 s e 5,5 s con durata 5 s); tabella ruolo × azione 44 azioni × 5 ruoli senza differenze; 215 test dell'app verdi; org.* non bloccato (prova annullata).
+- [ ] Utente: ripubblicare su Supabase la Edge Function send-push versione 3 (in Files): aggiunge il titolo della notifica "StreamHub non raggiungibile". Fino ad allora la notifica arriva con il titolo "hub.unreachable".
+- [ ] Non provato: la nuova regola con l'Agent vero e uno StreamHub davvero scollegato; la notifica push di questo allarme su un telefono.
+- [ ] Simulatore: il guasto "StreamHub non risponde" non apre l'allarme "StreamHub non raggiungibile", perché gli StreamHub simulati ne sono esclusi come per "Agent non raggiungibile".
+- [x] Aperture per ruolo: 85 (17 pagine × 5 ruoli) tutte ok, nuova pagina Allarmi con 7 regole per owner/admin e avviso di accesso per gli altri; avviso comandi verificato nel dettaglio.

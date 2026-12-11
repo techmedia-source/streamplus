@@ -28,6 +28,7 @@ export { LinkChart, type LinkChartProps } from "./link-chart";
 export { ParamSlider, type ParamSliderProps } from "./param-slider";
 export { CommandPhaseBadge } from "./command-status";
 export { DryRunNotice } from "./dry-run-notice";
+export { AgentOfflineNotice } from "./agent-offline-notice";
 export { CommandLogList, type CommandLogListProps, type LogEntry } from "./command-log-list";
 export {
   RoutingMatrix,

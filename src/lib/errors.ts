@@ -35,6 +35,10 @@ const KNOWN: Record<string, MessageKey> = {
   firmware_unknown: "err.firmwareUnknown",
   output_not_present: "err.outputAbsent",
   agent_dry_run: "err.agentDryRun",
+  agent_offline: "err.agentOffline",
+  rule_cannot_be_disabled: "err.ruleLocked",
+  // A value outside the limits the database enforces (check constraint).
+  "23514": "err.outOfRange",
   push_denied: "push.err.denied",
   push_not_configured: "push.err.notConfigured",
   // Sign-in service codes

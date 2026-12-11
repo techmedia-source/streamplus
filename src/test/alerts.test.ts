@@ -12,6 +12,13 @@ import {
   untakenAlertCount,
   alertTitleKey,
   DEFAULT_ALERT_RULES,
+  HUB_UNREACHABLE_ROLES,
+  ruleCanBeDisabled,
+  ruleDraft,
+  ruleProblems,
+  ruleValues,
+  systemCloseReason,
+  type RuleDraft,
   splitAlerts,
   type AlertRow,
 } from "@/lib/alerts";
@@ -39,7 +46,7 @@ const alert = (id: string, opened: string, extra: Partial<AlertRow> = {}): Alert
 });
 
 describe("alerts", () => {
-  it("starts every organization with the five requested rules plus the command with no response", () => {
+  it("starts every organization with the five requested rules, the command with no response and StreamHub unreachable", () => {
     expect(ALERT_EVENTS).toEqual([
       "live.dropped",
       "unit.disconnected",
@@ -47,6 +54,7 @@ describe("alerts", () => {
       "output.error",
       "agent.offline",
       "command.no_response",
+      "hub.unreachable",
     ]);
     // Loss above 5% for 10 seconds.
     expect(DEFAULT_ALERT_RULES["loss.high"]).toEqual({ threshold: 5, durationS: 10 });
@@ -180,5 +188,96 @@ describe("notifications on a device", () => {
     expect(subscribedWithKey(held, "AQID-_4")).toBe(false);
     expect(subscribedWithKey(new Uint8Array([1, 2, 3]).buffer, "AQID-_8")).toBe(false);
     expect(subscribedWithKey(null, "AQID-_8")).toBe(false);
+  });
+});
+
+describe("alert rule settings", () => {
+  const base: RuleDraft = {
+    enabled: true,
+    threshold: "5",
+    durationS: "10",
+    windowOn: false,
+    from: "",
+    to: "",
+    roles: ["owner", "admin"],
+  };
+
+  it("loss threshold is accepted from 1 to 50 percent only", () => {
+    for (const ok of ["1", "50", "12,5"]) {
+      expect(ruleProblems("loss.high", { ...base, threshold: ok })).toEqual([]);
+    }
+    for (const bad of ["0.9", "50.1", "", "abc"]) {
+      expect(ruleProblems("loss.high", { ...base, threshold: bad })).toContain("threshold");
+    }
+  });
+
+  it("only the high loss has a threshold", () => {
+    expect(ruleProblems("live.dropped", { ...base, threshold: "" })).toEqual([]);
+    expect(ruleValues("live.dropped", { ...base, threshold: "9" }).threshold).toBeNull();
+  });
+
+  it("duration is accepted from 0 to 600 seconds only", () => {
+    for (const ok of ["0", "600"]) {
+      expect(ruleProblems("agent.offline", { ...base, durationS: ok })).toEqual([]);
+    }
+    for (const bad of ["601", "-1", "", "1.5"]) {
+      expect(ruleProblems("agent.offline", { ...base, durationS: bad })).toContain("duration");
+    }
+  });
+
+  it("Agent and StreamHub unreachable cannot be switched off, the others can", () => {
+    expect(ruleCanBeDisabled("agent.offline")).toBe(false);
+    expect(ruleCanBeDisabled("hub.unreachable")).toBe(false);
+    expect(ruleProblems("hub.unreachable", { ...base, enabled: false })).toContain("locked");
+    expect(ruleProblems("live.dropped", { ...base, enabled: false })).toEqual([]);
+  });
+
+  it("a time window needs two different times; without one the rule is active all day", () => {
+    expect(ruleProblems("live.dropped", { ...base, windowOn: true, from: "08:00", to: "" })).toContain("window");
+    expect(ruleProblems("live.dropped", { ...base, windowOn: true, from: "08:00", to: "08:00" })).toContain("window");
+    const night = { ...base, windowOn: true, from: "22:00", to: "06:00" };
+    expect(ruleProblems("live.dropped", night)).toEqual([]);
+    expect(ruleValues("live.dropped", night)).toMatchObject({ active_from: "22:00", active_to: "06:00" });
+    expect(ruleValues("live.dropped", base)).toMatchObject({ active_from: null, active_to: null });
+  });
+
+  it("at least one role is notified and the viewer never is", () => {
+    expect(ruleProblems("live.dropped", { ...base, roles: [] })).toContain("roles");
+    expect(ruleProblems("live.dropped", { ...base, roles: ["viewer"] })).toContain("roles");
+    expect(ruleValues("live.dropped", { ...base, roles: ["viewer", "regia"] }).notify_roles).toEqual(["regia"]);
+  });
+
+  it("StreamHub unreachable starts at 30 seconds for owner, admin and regia", () => {
+    expect(DEFAULT_ALERT_RULES["hub.unreachable"]).toEqual({ threshold: null, durationS: 30 });
+    expect(HUB_UNREACHABLE_ROLES).toEqual(["owner", "admin", "regia"]);
+    expect(alertCloseKind("hub.unreachable")).toBe("silence");
+  });
+
+  it("reads a stored rule back into the same values", () => {
+    const stored = {
+      enabled: true,
+      threshold: 5,
+      duration_s: 10,
+      active_from: "08:00:00",
+      active_to: "20:00:00",
+      notify_roles: ["regia", "owner"],
+    };
+    expect(ruleValues("loss.high", ruleDraft(stored))).toEqual({
+      enabled: true,
+      threshold: 5,
+      duration_s: 10,
+      active_from: "08:00",
+      active_to: "20:00",
+      notify_roles: ["owner", "regia"],
+    });
+  });
+
+  it("an alert closed because its StreamHub was removed or its Agent revoked is not shown as ended", () => {
+    const closed = { resolved_at: "2026-12-11T20:00:00Z", resolved_by_name: null };
+    expect(systemCloseReason({ ...closed, close_note: "streamhub_removed" })).toBe("streamhub_removed");
+    expect(systemCloseReason({ ...closed, close_note: "agent_revoked" })).toBe("agent_revoked");
+    expect(systemCloseReason({ ...closed, close_note: null })).toBeNull();
+    // A person's note that happens to read the same is still a person's note.
+    expect(systemCloseReason({ ...closed, resolved_by_name: "Rita", close_note: "agent_revoked" })).toBeNull();
   });
 });

@@ -102,6 +102,14 @@ export function isAgentUnreachable(lastSeenAt: number | null, now: number): bool
   return lastSeenAt !== null && now - lastSeenAt > AGENT_OFFLINE_AFTER_MS;
 }
 
+/**
+ * Commands are off: no Agent ever reported, or it has been silent past the Agent limit. Mirror
+ * of `private.hub_agent_offline`, which makes the database refuse those commands (`agent_offline`).
+ */
+export function isAgentOffline(lastSeenAt: number | null, now: number): boolean {
+  return lastSeenAt === null || now - lastSeenAt > AGENT_OFFLINE_AFTER_MS;
+}
+
 /** How the data of one StreamHub reaches the app. */
 export type HubLinkState =
   | "ok"

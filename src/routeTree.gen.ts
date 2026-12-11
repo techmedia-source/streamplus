@@ -27,6 +27,7 @@ import { Route as AuthenticatedAltroRegistroRouteImport } from './routes/_authen
 import { Route as AuthenticatedAltroSicurezzaRouteImport } from './routes/_authenticated/altro_.sicurezza'
 import { Route as AuthenticatedAltroSimulatoreRouteImport } from './routes/_authenticated/altro_.simulatore'
 import { Route as AuthenticatedDiretteInputIdRouteImport } from './routes/_authenticated/dirette_.$inputId'
+import { Route as AuthenticatedAltroImpostazioniAllarmiRouteImport } from './routes/_authenticated/altro_.impostazioni_.allarmi'
 import { Route as AuthenticatedAltroImpostazioniAssegnazioniRouteImport } from './routes/_authenticated/altro_.impostazioni_.assegnazioni'
 import { Route as AuthenticatedAltroImpostazioniNomiRouteImport } from './routes/_authenticated/altro_.impostazioni_.nomi'
 import { Route as AuthenticatedAltroImpostazioniStreamhubRouteImport } from './routes/_authenticated/altro_.impostazioni_.streamhub'
@@ -128,6 +129,12 @@ const AuthenticatedDiretteInputIdRoute =
     path: '/dirette/$inputId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedAltroImpostazioniAllarmiRoute =
+  AuthenticatedAltroImpostazioniAllarmiRouteImport.update({
+    id: '/altro_/impostazioni_/allarmi',
+    path: '/altro/impostazioni/allarmi',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedAltroImpostazioniAssegnazioniRoute =
   AuthenticatedAltroImpostazioniAssegnazioniRouteImport.update({
     id: '/altro_/impostazioni_/assegnazioni',
@@ -171,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/altro/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
   '/altro/simulatore': typeof AuthenticatedAltroSimulatoreRoute
   '/dirette/$inputId': typeof AuthenticatedDiretteInputIdRoute
+  '/altro/impostazioni/allarmi': typeof AuthenticatedAltroImpostazioniAllarmiRoute
   '/altro/impostazioni/assegnazioni': typeof AuthenticatedAltroImpostazioniAssegnazioniRoute
   '/altro/impostazioni/nomi': typeof AuthenticatedAltroImpostazioniNomiRoute
   '/altro/impostazioni/streamhub': typeof AuthenticatedAltroImpostazioniStreamhubRoute
@@ -194,6 +202,7 @@ export interface FileRoutesByTo {
   '/altro/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
   '/altro/simulatore': typeof AuthenticatedAltroSimulatoreRoute
   '/dirette/$inputId': typeof AuthenticatedDiretteInputIdRoute
+  '/altro/impostazioni/allarmi': typeof AuthenticatedAltroImpostazioniAllarmiRoute
   '/altro/impostazioni/assegnazioni': typeof AuthenticatedAltroImpostazioniAssegnazioniRoute
   '/altro/impostazioni/nomi': typeof AuthenticatedAltroImpostazioniNomiRoute
   '/altro/impostazioni/streamhub': typeof AuthenticatedAltroImpostazioniStreamhubRoute
@@ -219,6 +228,7 @@ export interface FileRoutesById {
   '/_authenticated/altro_/sicurezza': typeof AuthenticatedAltroSicurezzaRoute
   '/_authenticated/altro_/simulatore': typeof AuthenticatedAltroSimulatoreRoute
   '/_authenticated/dirette_/$inputId': typeof AuthenticatedDiretteInputIdRoute
+  '/_authenticated/altro_/impostazioni_/allarmi': typeof AuthenticatedAltroImpostazioniAllarmiRoute
   '/_authenticated/altro_/impostazioni_/assegnazioni': typeof AuthenticatedAltroImpostazioniAssegnazioniRoute
   '/_authenticated/altro_/impostazioni_/nomi': typeof AuthenticatedAltroImpostazioniNomiRoute
   '/_authenticated/altro_/impostazioni_/streamhub': typeof AuthenticatedAltroImpostazioniStreamhubRoute
@@ -244,6 +254,7 @@ export interface FileRouteTypes {
     | '/altro/sicurezza'
     | '/altro/simulatore'
     | '/dirette/$inputId'
+    | '/altro/impostazioni/allarmi'
     | '/altro/impostazioni/assegnazioni'
     | '/altro/impostazioni/nomi'
     | '/altro/impostazioni/streamhub'
@@ -267,6 +278,7 @@ export interface FileRouteTypes {
     | '/altro/sicurezza'
     | '/altro/simulatore'
     | '/dirette/$inputId'
+    | '/altro/impostazioni/allarmi'
     | '/altro/impostazioni/assegnazioni'
     | '/altro/impostazioni/nomi'
     | '/altro/impostazioni/streamhub'
@@ -291,6 +303,7 @@ export interface FileRouteTypes {
     | '/_authenticated/altro_/sicurezza'
     | '/_authenticated/altro_/simulatore'
     | '/_authenticated/dirette_/$inputId'
+    | '/_authenticated/altro_/impostazioni_/allarmi'
     | '/_authenticated/altro_/impostazioni_/assegnazioni'
     | '/_authenticated/altro_/impostazioni_/nomi'
     | '/_authenticated/altro_/impostazioni_/streamhub'
@@ -434,6 +447,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDiretteInputIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/altro_/impostazioni_/allarmi': {
+      id: '/_authenticated/altro_/impostazioni_/allarmi'
+      path: '/altro/impostazioni/allarmi'
+      fullPath: '/altro/impostazioni/allarmi'
+      preLoaderRoute: typeof AuthenticatedAltroImpostazioniAllarmiRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/altro_/impostazioni_/assegnazioni': {
       id: '/_authenticated/altro_/impostazioni_/assegnazioni'
       path: '/altro/impostazioni/assegnazioni'
@@ -478,6 +498,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAltroSicurezzaRoute: typeof AuthenticatedAltroSicurezzaRoute
   AuthenticatedAltroSimulatoreRoute: typeof AuthenticatedAltroSimulatoreRoute
   AuthenticatedDiretteInputIdRoute: typeof AuthenticatedDiretteInputIdRoute
+  AuthenticatedAltroImpostazioniAllarmiRoute: typeof AuthenticatedAltroImpostazioniAllarmiRoute
   AuthenticatedAltroImpostazioniAssegnazioniRoute: typeof AuthenticatedAltroImpostazioniAssegnazioniRoute
   AuthenticatedAltroImpostazioniNomiRoute: typeof AuthenticatedAltroImpostazioniNomiRoute
   AuthenticatedAltroImpostazioniStreamhubRoute: typeof AuthenticatedAltroImpostazioniStreamhubRoute
@@ -497,6 +518,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAltroSicurezzaRoute: AuthenticatedAltroSicurezzaRoute,
   AuthenticatedAltroSimulatoreRoute: AuthenticatedAltroSimulatoreRoute,
   AuthenticatedDiretteInputIdRoute: AuthenticatedDiretteInputIdRoute,
+  AuthenticatedAltroImpostazioniAllarmiRoute:
+    AuthenticatedAltroImpostazioniAllarmiRoute,
   AuthenticatedAltroImpostazioniAssegnazioniRoute:
     AuthenticatedAltroImpostazioniAssegnazioniRoute,
   AuthenticatedAltroImpostazioniNomiRoute:

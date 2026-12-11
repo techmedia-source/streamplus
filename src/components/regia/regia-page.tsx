@@ -9,6 +9,7 @@ import { HubNotices, InstallLink, useCanInstallAgent, useHubLinks } from "@/comp
 import {
   CommandStatusRow,
   ConfirmSheet,
+  AgentOfflineNotice,
   DryRunNotice,
   InputPreview,
   RoutingMatrix,
@@ -28,6 +29,7 @@ import {
   inputStage,
   isLeaving,
   isPreviewFresh,
+  isAgentOffline,
 } from "@/lib/inputs";
 import { useInputPreview, useLiveBoard, type InputRow } from "@/lib/live-data";
 import { canDirect } from "@/lib/roles";
@@ -228,6 +230,7 @@ function Matrix({ orgId }: { orgId: string }) {
       ) : (
         sections.map(({ hub, rows, groups, link, dryRun }) => {
           const stale = link?.state !== "ok";
+          const agentOffline = isAgentOffline(link?.lastSeenAt ?? null, now);
           return (
             <section key={hub.id} aria-label={hub.name} className="grid gap-2" data-hub={hub.id}>
               {sections.length > 1 || stale || dryRun ? (
@@ -248,13 +251,17 @@ function Matrix({ orgId }: { orgId: string }) {
                   ) : null}
                 </div>
               ) : null}
-              {dryRun ? <DryRunNotice className="max-w-xl" /> : null}
+              {agentOffline ? (
+                <AgentOfflineNotice className="max-w-xl" />
+              ) : dryRun ? (
+                <DryRunNotice className="max-w-xl" />
+              ) : null}
               <RoutingMatrix
                 caption={t("regia.caption", { hub: hub.name })}
                 rows={rows}
                 groups={groups}
                 stale={stale}
-                commandsOff={dryRun}
+                commandsOff={dryRun || agentOffline}
                 cell={(row, output) => {
                   const real = outputsById.get(output.id);
                   return real ? routeCell(real, row.id, pending) : "readonly";

@@ -11,10 +11,12 @@ import {
   adminActionKey,
   adminChanges,
   adminFieldKey,
+  adminSubjectIsAlertEvent,
   type AdminChange,
   type AdminLogFilters,
   type AdminLogRow,
 } from "@/lib/admin-log";
+import { alertTitleKey, SYSTEM_CLOSE_REASONS, type SystemCloseReason } from "@/lib/alerts";
 import { fetchAdminLogForExport, useAdminLog, useAdminLogUsers } from "@/lib/admin-log-data";
 import {
   csvDelimiter,
@@ -119,11 +121,30 @@ export function AdminLog({ orgId, scope }: { orgId: string; scope: Exclude<Comma
     if (change.field === "role" && (ORG_ROLES as readonly string[]).includes(value)) {
       return t(`role.${value as OrgRole}` as MessageKey);
     }
+    if (change.field === "notify_roles") {
+      return value
+        .split(",")
+        .map((role) =>
+          (ORG_ROLES as readonly string[]).includes(role) ? t(`role.${role as OrgRole}` as MessageKey) : role,
+        )
+        .join(", ");
+    }
+    if (change.field === "enabled") return t(value === "true" ? "rule.on" : "rule.off");
+    if (change.field === "threshold") return `${value}%`;
+    if (change.field === "duration_s") return `${value} s`;
+    if (change.field === "alert") return t(alertTitleKey(value));
+    if (change.field === "reason" && (SYSTEM_CLOSE_REASONS as readonly string[]).includes(value)) {
+      return t(`alert.reason.${value as SystemCloseReason}` as MessageKey);
+    }
     if (DATE_FIELDS.includes(change.field) && !Number.isNaN(Date.parse(value))) {
       return dateTime(value);
     }
     return value;
   };
+  const subjectText = (row: Pick<AdminLogRow, "action" | "subject_label">) =>
+    row.subject_label && adminSubjectIsAlertEvent(row.action)
+      ? t(alertTitleKey(row.subject_label))
+      : row.subject_label;
   const changeText = (change: AdminChange): string => {
     const label = t(adminFieldKey(change.field));
     if ("before" in change && "after" in change) {
@@ -143,7 +164,7 @@ export function AdminLog({ orgId, scope }: { orgId: string; scope: Exclude<Comma
     time: dateTime(row.created_at),
     user: userText(row),
     action: actionText(row.action),
-    subject: row.subject_label,
+    subject: subjectText(row),
     changes: adminChanges(row.before, row.after).map(changeText),
   }));
 
@@ -170,7 +191,7 @@ export function AdminLog({ orgId, scope }: { orgId: string; scope: Exclude<Comma
         row.user_email,
         actionText(row.action),
         row.action,
-        row.subject_label,
+        subjectText(row),
         sideText(row, "before"),
         sideText(row, "after"),
         row.id,

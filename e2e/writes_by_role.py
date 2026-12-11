@@ -27,6 +27,7 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pages_by_role import (  # noqa: E402
+    AGENT_TOKEN_HEADER,
     EMAIL_DOMAIN,
     ORG_PREFIX,
     ROLES,
@@ -44,7 +45,7 @@ DIRECTORS = {"owner", "admin", "regia"}
 NOBODY: set[str] = set()
 
 # Answers that mean "the database said no" (the rule), as opposed to a broken request.
-REFUSAL_CODES = {"42501", "P0001", "PGRST301", "PGRST302", "PGRST303"}
+REFUSAL_CODES = {"42501", "P0001", "23514", "PGRST301", "PGRST302", "PGRST303"}
 
 
 class Outcome:
@@ -84,6 +85,7 @@ def attempt(backend: Backend, method: str, path: str, token: str, body: Any = No
 class Run:
     def __init__(self, fixture: Fixture, setup: Preparation, backend: Backend) -> None:
         self.f, self.svc, self.b = fixture, setup.api, backend
+        self.sim_token = setup.sim_token
         self.org = fixture.org or ""
         self.owner = fixture.sessions["owner"]["access_token"]
         self.org_name = f"{ORG_PREFIX}{fixture.run}"
@@ -95,8 +97,19 @@ class Run:
         # A real (not simulated) StreamHub, added by the owner as in the app.
         self.b.call("POST", "/rest/v1/rpc/add_streamhub", self.owner, {"_org": self.org, "_name": "E2E fisso", "_location": None})
         self.hub = self.real_hubs()["E2E fisso"]
+        self.beat()
         self.b.call("POST", "/rest/v1/commands", self.owner, self.command("live.start", fixture.inputs[0]), {"Prefer": "return=minimal"})
         self.command_id = self.svc.call("GET", f"/rest/v1/commands?select=id&org_id=eq.{self.org}&limit=1")[0]["id"]
+
+    def beat(self) -> None:
+        """The fake Agent reports: commands are refused (agent_offline) once it is silent for 15 s."""
+        beat = self.b.call(
+            "POST", "/rest/v1/rpc/agent_heartbeat",
+            body={"agent_version": "sim", "hub_status": "ok", "hub_last_error": None, "hub_info": None},
+            extra={AGENT_TOKEN_HEADER: self.sim_token},
+        )
+        if isinstance(beat, dict) and beat.get("error"):
+            raise RuntimeError(f"agent_heartbeat: {beat['error']}")
 
     def real_hubs(self) -> dict[str, str]:
         rows = self.svc.call("GET", f"/rest/v1/streamhubs?select=id,name&org_id=eq.{self.org}&is_simulated=is.false")
@@ -212,6 +225,68 @@ class Run:
                 svc.call("PATCH", f"/rest/v1/organizations?id=eq.{org}", body={"delete_after": None, "deletion_requested_at": None, "deletion_requested_by": None})
             return done
 
+        def command(kind: str, input_id: str | None, params: dict[str, Any] | None = None) -> Outcome:
+            self.beat()
+            return post("commands", self.command(kind, input_id, params))
+
+        def silent_agent() -> Outcome:
+            # The fixed StreamHub never had an Agent: nothing may be queued for it.
+            done = post("commands", {"org_id": org, "streamhub_id": self.hub, "input_id": None, "type": "live.start", "params": {}})
+            queued = svc.call("GET", f"/rest/v1/commands?select=id&streamhub_id=eq.{self.hub}")
+            if queued:
+                return Outcome(True, "comando rimasto in coda")
+            if role in DIRECTORS and "agent_offline" not in done.detail:
+                return Outcome(False, f"rifiuto senza agent_offline: {done.detail}", broken=True)
+            return done
+
+        rule_path = lambda event: f"alert_rules?org_id=eq.{org}&event=eq.{event}"  # noqa: E731
+
+        def edit_rule() -> Outcome:
+            change = {"threshold": 8, "duration_s": 20, "active_from": "08:00", "active_to": "20:00", "notify_roles": ["owner", "admin"]}
+            done = patch(rule_path("loss.high"), change)
+            svc.call("PATCH", f"/rest/v1/{rule_path('loss.high')}", body={
+                "threshold": 5, "duration_s": 10, "active_from": None, "active_to": None,
+                "notify_roles": ["owner", "admin", "regia", "operatore"]})
+            return done
+
+        def edit_always_on() -> Outcome:
+            done = patch(rule_path("agent.offline"), {"duration_s": 90, "notify_roles": ["owner", "admin"]})
+            svc.call("PATCH", f"/rest/v1/{rule_path('agent.offline')}", body={
+                "duration_s": 60, "notify_roles": ["owner", "admin", "regia", "operatore"]})
+            return done
+
+        def all_refused(tries: dict[str, Outcome]) -> Outcome:
+            passed = [name for name, result in tries.items() if result.done]
+            broken = [f"{name}: {result.detail}" for name, result in tries.items() if result.broken]
+            if passed:
+                return Outcome(True, "accettato: " + ", ".join(passed))
+            if broken:
+                return Outcome(False, "; ".join(broken), broken=True)
+            return Outcome(False, f"{len(tries)} tentativi rifiutati ({next(iter(tries.values())).detail})")
+
+        def switch_off_blind() -> Outcome:
+            return all_refused({event: patch(rule_path(event), {"enabled": False}) for event in ("agent.offline", "hub.unreachable")})
+
+        def out_of_limits() -> Outcome:
+            return all_refused({
+                "soglia 0,9": patch(rule_path("loss.high"), {"threshold": 0.9}),
+                "soglia 51": patch(rule_path("loss.high"), {"threshold": 51}),
+                "soglia vuota": patch(rule_path("loss.high"), {"threshold": None}),
+                "soglia su altra regola": patch(rule_path("live.dropped"), {"threshold": 5}),
+                "durata 601": patch(rule_path("loss.high"), {"duration_s": 601}),
+                "durata -1": patch(rule_path("loss.high"), {"duration_s": -1}),
+                "fascia a metà": patch(rule_path("loss.high"), {"active_from": "08:00"}),
+                "nessun ruolo": patch(rule_path("loss.high"), {"notify_roles": []}),
+                "viewer notificato": patch(rule_path("loss.high"), {"notify_roles": ["viewer"]}),
+            })
+
+        def fixed_fields() -> Outcome:
+            return all_refused({
+                "evento": patch(rule_path("loss.high"), {"event": "live.dropped"}),
+                "fuso": patch(rule_path("loss.high"), {"timezone": "UTC"}),
+                "organizzazione": patch(rule_path("loss.high"), {"org_id": org}),
+            })
+
         def agent_tables() -> Outcome:
             tries = {
                 "inputs": patch(f"inputs?id=eq.{inputs[0]}", {"custom_name": "x"}),
@@ -234,13 +309,14 @@ class Run:
 
         return [
             ("Comandi", "Avvia la diretta su un ingresso assegnato all'operatore", DIRECTORS | {"operatore"},
-             lambda: post("commands", self.command("live.start", inputs[0]))),
+             lambda: command("live.start", inputs[0])),
             ("Comandi", "Ferma la diretta su un ingresso non assegnato", DIRECTORS,
-             lambda: post("commands", self.command("live.stop", inputs[1]))),
+             lambda: command("live.stop", inputs[1])),
             ("Comandi", "Registrazione su un ingresso assegnato all'operatore", DIRECTORS | {"operatore"},
-             lambda: post("commands", self.command("record.start", inputs[0]))),
+             lambda: command("record.start", inputs[0])),
             ("Comandi", "Manda un ingresso su un'uscita SDI (Regia)", DIRECTORS,
-             lambda: post("commands", self.command("route.sdi", inputs[0], {"output_id": self.sdi}))),
+             lambda: command("route.sdi", inputs[0], {"output_id": self.sdi})),
+            ("Comandi", "Manda un comando a uno StreamHub con l'Agent non raggiungibile", NOBODY, silent_agent),
             ("Comandi", "Scrive a mano un evento org.* nel Registro", NOBODY,
              lambda: post("commands", self.command("org.deletion_requested", None))),
             ("Comandi", "Modifica un comando già inviato", NOBODY,
@@ -259,6 +335,11 @@ class Run:
             ("Allarmi", "Chiude un allarme a mano con nota", DIRECTORS,
              lambda: rpc("close_alert", {"_id": self.alert(inputs[0]), "_note": "prova e2e"})),
             ("Allarmi", "Accende o spegne una regola di allarme", MANAGERS, rule),
+            ("Allarmi", "Modifica soglia, durata, fascia oraria e ruoli di una regola", MANAGERS, edit_rule),
+            ("Allarmi", "Cambia durata e ruoli di \"Agent non raggiungibile\"", MANAGERS, edit_always_on),
+            ("Allarmi", "Spegne \"Agent non raggiungibile\" o \"StreamHub non raggiungibile\" (2 tentativi)", NOBODY, switch_off_blind),
+            ("Allarmi", "Salva valori fuori limite in una regola (9 tentativi)", NOBODY, out_of_limits),
+            ("Allarmi", "Cambia evento, fuso o organizzazione di una regola (3 tentativi)", NOBODY, fixed_fields),
             ("Impostazioni", "Rinomina un ingresso", MANAGERS, lambda: rpc("rename_input", {"_input": inputs[0], "_name": "E2E nome"})),
             ("Impostazioni", "Rinomina un'uscita", MANAGERS, lambda: rpc("rename_output", {"_output": self.sdi, "_name": "E2E uscita"})),
             ("Impostazioni", "Aggiunge uno StreamHub", MANAGERS, add_hub),

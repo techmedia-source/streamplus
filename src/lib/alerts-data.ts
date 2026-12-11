@@ -3,7 +3,7 @@ import { useEffect } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 
-import { ALERT_HISTORY_LIMIT, type AlertRow } from "./alerts";
+import { ALERT_HISTORY_LIMIT, type AlertRow, type RuleValues } from "./alerts";
 
 const COLUMNS =
   "id, org_id, event, input_id, streamhub_id, input_label, streamhub_label, payload, opened_at, acknowledged_by, acknowledged_by_name, acknowledged_at, resolved_at, resolved_by_name, silenced_at, silenced_by_name, close_note";
@@ -106,6 +106,9 @@ export interface AlertRule {
   enabled: boolean;
   threshold: number | null;
   duration_s: number;
+  /** Time window as the database returns it (HH:MM:SS); both empty: active all day. */
+  active_from: string | null;
+  active_to: string | null;
   notify_roles: string[];
 }
 
@@ -117,7 +120,7 @@ export function useAlertRules(orgId: string) {
     queryFn: async (): Promise<AlertRule[]> => {
       const { data, error } = await supabase
         .from("alert_rules")
-        .select("id, event, enabled, threshold, duration_s, notify_roles")
+        .select("id, event, enabled, threshold, duration_s, active_from, active_to, notify_roles")
         .eq("org_id", orgId);
       if (error) throw error;
       return data;
@@ -126,14 +129,17 @@ export function useAlertRules(orgId: string) {
   });
 }
 
-/** Owner and admin turn a rule on or off; the database refuses everyone else. */
-export function useToggleAlertRule(orgId: string) {
+/**
+ * Owner and admin change a rule; the database refuses everyone else, values outside the limits
+ * and switching off the rules that are always on, and writes the change to the log.
+ */
+export function useUpdateAlertRule(orgId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, enabled }: { id: string; enabled: boolean }) => {
+    mutationFn: async ({ id, values }: { id: string; values: RuleValues }) => {
       const { data, error } = await supabase
         .from("alert_rules")
-        .update({ enabled })
+        .update({ ...values, notify_roles: values.notify_roles as never })
         .eq("id", id)
         .select("id");
       if (error) throw error;

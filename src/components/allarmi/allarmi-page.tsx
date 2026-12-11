@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useAccess } from "@/components/account/access-context";
 import { FormError } from "@/components/account/fields";
 import { AlertCard, AlertNoteSheet } from "@/components/streamplus";
-import { useI18n } from "@/i18n";
+import { useI18n, type MessageKey } from "@/i18n";
 import {
   alertCloseKind,
   alertNumbers,
@@ -14,6 +14,7 @@ import {
   alertTitleKey,
   canCloseAlert,
   splitAlerts,
+  systemCloseReason,
   type AlertRow,
 } from "@/lib/alerts";
 import { useAcknowledgeAlert, useAlerts, useCloseAlert } from "@/lib/alerts-data";
@@ -60,6 +61,9 @@ function Alarms({ orgId, role }: { orgId: string; role: OrgRole | undefined }) {
     if (alert.event === "agent.offline" && durationS !== null) {
       return t("alert.detail.silent", { seconds: number(durationS) });
     }
+    if (alert.event === "hub.unreachable" && durationS !== null) {
+      return t("alert.detail.hubUnreachable", { seconds: number(durationS) });
+    }
     if (alert.event === "command.no_response") {
       const type = (alert.payload as { command_type?: unknown } | null)?.command_type;
       if (typeof type !== "string") return null;
@@ -69,7 +73,9 @@ function Alarms({ orgId, role }: { orgId: string; role: OrgRole | undefined }) {
     return null;
   };
 
-  const card = (alert: AlertRow) => (
+  const card = (alert: AlertRow) => {
+    const reason = systemCloseReason(alert);
+    return (
     <li key={alert.id}>
       <AlertCard
         title={t(alertTitleKey(alert.event))}
@@ -82,17 +88,19 @@ function Alarms({ orgId, role }: { orgId: string; role: OrgRole | undefined }) {
         resolvedAt={time(alert.resolved_at)}
         pending={take.isPending && take.variables === alert.id}
         closedBy={alert.resolved_by_name}
+        closeReason={reason ? t(`alert.reason.${reason}` as MessageKey) : null}
         onTake={() =>
           take.mutate(alert.id, { onError: (error) => toast.error(t(errorKey(error))) })
         }
         silencedBy={alert.silenced_by_name}
         silencedAt={time(alert.silenced_at)}
-        note={alert.close_note}
+        note={reason ? null : alert.close_note}
         closeKind={alertCloseKind(alert.event)}
         onClose={mayClose ? () => setClosingId(alert.id) : undefined}
       />
     </li>
-  );
+    );
+  };
 
   return (
     <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-6">

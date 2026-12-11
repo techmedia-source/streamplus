@@ -21,6 +21,8 @@ export const ADMIN_ACTIONS = [
   "assignment.removed",
   "org.deletion_requested",
   "org.deletion_cancelled",
+  "alert_rule.updated",
+  "alert.closed",
 ] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 
@@ -44,6 +46,8 @@ const actionKeys: Record<AdminAction, MessageKey> = {
   "assignment.removed": "adminlog.action.assignmentRemoved",
   "org.deletion_requested": "adminlog.action.deletionRequested",
   "org.deletion_cancelled": "adminlog.action.deletionCancelled",
+  "alert_rule.updated": "adminlog.action.alertRuleUpdated",
+  "alert.closed": "adminlog.action.alertClosed",
 };
 
 export function adminActionKey(action: string): MessageKey | null {
@@ -79,6 +83,14 @@ export const ADMIN_FIELDS = [
   "expires_at",
   "delete_after",
   "registered_at",
+  "enabled",
+  "threshold",
+  "duration_s",
+  "active_from",
+  "active_to",
+  "notify_roles",
+  "alert",
+  "reason",
 ] as const;
 export type AdminField = (typeof ADMIN_FIELDS)[number];
 
@@ -93,6 +105,14 @@ const fieldKeys: Record<AdminField, MessageKey> = {
   expires_at: "adminlog.field.expiresAt",
   delete_after: "adminlog.field.deleteAfter",
   registered_at: "adminlog.field.registeredAt",
+  enabled: "adminlog.field.enabled",
+  threshold: "adminlog.field.threshold",
+  duration_s: "adminlog.field.durationS",
+  active_from: "adminlog.field.activeFrom",
+  active_to: "adminlog.field.activeTo",
+  notify_roles: "adminlog.field.notifyRoles",
+  alert: "adminlog.field.alert",
+  reason: "adminlog.field.reason",
 };
 export const adminFieldKey = (field: AdminField): MessageKey => fieldKeys[field];
 
@@ -112,7 +132,18 @@ function side(value: unknown): Record<string, unknown> | null {
     : null;
 }
 const text = (value: unknown): string | null =>
-  typeof value === "string" ? value : typeof value === "number" ? String(value) : null;
+  typeof value === "string"
+    ? value
+    : typeof value === "number" || typeof value === "boolean"
+      ? String(value)
+      : Array.isArray(value) && value.every((item) => typeof item === "string")
+        ? value.join(",")
+        : null;
+
+/** Rows whose subject is the code of an alert event, shown with the event's name. */
+export function adminSubjectIsAlertEvent(action: string): boolean {
+  return action === "alert_rule.updated";
+}
 
 /**
  * What a row changed, field by field. With both sides present a field reads "before → after"

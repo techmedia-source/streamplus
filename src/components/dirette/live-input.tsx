@@ -9,6 +9,7 @@ import {
   isPreviewFresh,
   recordingState,
   type HubLink,
+  isAgentOffline,
 } from "@/lib/inputs";
 import { useI18n } from "@/i18n";
 import { isLiveFrameFresh, useLinkSeries, useLivePreview, useWatchSession } from "@/lib/input-live";
@@ -152,6 +153,7 @@ export function LiveInputDetail({
             role={current?.role}
             assigned={mine.has(input.id)}
             dryRun={dryRun}
+            agentOffline={isAgentOffline(link.lastSeenAt, now)}
             now={now}
           />
           {canAssignInputs(current?.role) ? (

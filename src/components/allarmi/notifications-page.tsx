@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, BellOff, BellRing, CircleCheck, Smartphone, TriangleAlert } from "lucide-react";
+import { ArrowLeft, BellOff, BellRing, CircleCheck, Settings2, Smartphone, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import { useAccess } from "@/components/account/access-context";
 import { ActionButton, FormError, Panel } from "@/components/account/fields";
 import { useI18n, type MessageKey } from "@/i18n";
 import { alertTitleKey, ALERT_EVENTS } from "@/lib/alerts";
-import { useAlertRules, useToggleAlertRule, type AlertRule } from "@/lib/alerts-data";
+import { useAlertRules, type AlertRule } from "@/lib/alerts-data";
 import { errorKey } from "@/lib/errors";
 import { IOS_PUSH_MIN_VERSION, pushAvailability, type PushAvailability } from "@/lib/push";
 import { currentPushEndpoint, disablePush, enablePush, readPushEnvironment } from "@/lib/push-device";
@@ -134,11 +134,10 @@ function DevicePanel() {
   );
 }
 
-/** The alert rules of the organization: everyone reads them, owner and admin turn them on or off. */
+/** The alert rules of the organization: everyone reads them; owner and admin change them in the settings. */
 function RulesPanel({ orgId, canEdit }: { orgId: string; canEdit: boolean }) {
   const { t, localeTag } = useI18n();
   const rules = useAlertRules(orgId);
-  const toggle = useToggleAlertRule(orgId);
   const number = (value: number) => new Intl.NumberFormat(localeTag).format(value);
 
   const when = (rule: AlertRule) => {
@@ -173,7 +172,7 @@ function RulesPanel({ orgId, canEdit }: { orgId: string; canEdit: boolean }) {
                 key={rule.id}
                 data-rule={rule.event}
                 data-rule-enabled={rule.enabled}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-button border border-line-strong px-4 py-3"
+                className="grid grid-cols-1 gap-3 rounded-button border border-line-strong px-4 py-3"
               >
                 <div className="grid min-w-0 gap-0.5">
                   <span className="text-base font-semibold break-words">{title}</span>
@@ -193,27 +192,22 @@ function RulesPanel({ orgId, canEdit }: { orgId: string; canEdit: boolean }) {
                     {t(rule.enabled ? "rule.on" : "rule.off")}
                   </span>
                 </div>
-                {canEdit ? (
-                  <ActionButton
-                    tone="secondary"
-                    aria-label={`${t(rule.enabled ? "rule.turnOff" : "rule.turnOn")}: ${title}`}
-                    pending={toggle.isPending && toggle.variables?.id === rule.id}
-                    onClick={() =>
-                      toggle.mutate(
-                        { id: rule.id, enabled: !rule.enabled },
-                        { onError: (error) => toast.error(t(errorKey(error))) },
-                      )
-                    }
-                  >
-                    {t(rule.enabled ? "rule.turnOff" : "rule.turnOn")}
-                  </ActionButton>
-                ) : null}
               </li>
             );
           })}
         </ul>
       )}
       <p className="text-xs text-text-muted">{t("rule.recipients")}</p>
+      {canEdit ? (
+        <Link
+          to="/altro/impostazioni/allarmi"
+          data-rules-edit
+          className="focus-ring inline-flex min-h-12 items-center gap-2 justify-self-start rounded-button border border-line-strong bg-surface px-4 text-base font-semibold"
+        >
+          <Settings2 aria-hidden="true" className="size-5" />
+          {t("rule.edit")}
+        </Link>
+      ) : null}
     </Panel>
   );
 }

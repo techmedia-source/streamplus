@@ -196,3 +196,14 @@ describe("Multiviewer", () => {
     expect(moveInGrid(5, "ArrowDown", 3, 8)).toBe(5);
   });
 });
+
+describe("commands with a silent Agent", () => {
+  it("are off when the Agent never reported or has been silent for more than 15 seconds", async () => {
+    const { isAgentOffline } = await import("@/lib/inputs");
+    const now = 1_000_000;
+    expect(isAgentOffline(null, now)).toBe(true);
+    expect(isAgentOffline(now - 15_000, now)).toBe(false);
+    expect(isAgentOffline(now - 15_001, now)).toBe(true);
+    expect(isAgentOffline(now - 2_000, now)).toBe(false);
+  });
+});

@@ -20,6 +20,8 @@ export interface AlertCardProps {
   resolvedAt?: string | null | undefined;
   /** Who closed it by hand; empty when the condition ended by itself. */
   closedBy?: string | null | undefined;
+  /** Why the database closed it while its condition had not ended (e.g. "StreamHub rimosso"). */
+  closeReason?: string | null | undefined;
   /** Missing when the alert is closed, already taken, or the person may not take it. */
   onTake?: (() => void) | undefined;
   pending?: boolean | undefined;
@@ -57,6 +59,7 @@ export function AlertCard({
   takenAt,
   resolvedAt,
   closedBy,
+  closeReason,
   onTake,
   pending = false,
   silencedBy,
@@ -69,6 +72,7 @@ export function AlertCard({
   const { t } = useI18n();
   const { icon: Icon, label, tone, border } = STATUS[status];
   const closedByHand = status === "resolved" && Boolean(closedBy);
+  const closedForReason = status === "resolved" && !closedByHand && Boolean(closeReason);
   const canTake = status === "open" && Boolean(onTake);
   const canClose = (status === "open" || status === "taken") && Boolean(onClose);
   const CloseIcon = closeKind === "silence" ? BellOff : X;
@@ -84,7 +88,7 @@ export function AlertCard({
       <div className="grid min-w-0 gap-1">
         <p className={cn("flex items-center gap-2 text-xs font-semibold", tone)}>
           <Icon aria-hidden="true" className="size-4 shrink-0" />
-          {t(closedByHand ? "alert.status.closed" : label)}
+          {t(closedByHand ? "alert.status.closed" : closedForReason ? "alert.status.closedSystem" : label)}
         </p>
         <h3 className="text-base font-semibold break-words">{title}</h3>
         {subject ? <p className="text-sm break-words">{subject}</p> : null}
@@ -99,7 +103,9 @@ export function AlertCard({
             ? ` · ${
                 closedByHand
                   ? t("alert.closedBy", { name: closedBy ?? "", time: resolvedAt })
-                  : t("alert.resolvedAt", { time: resolvedAt })
+                  : closedForReason
+                    ? t("alert.closedFor", { reason: closeReason ?? "", time: resolvedAt })
+                    : t("alert.resolvedAt", { time: resolvedAt })
               }`
             : null}
         </p>
