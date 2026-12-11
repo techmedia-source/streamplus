@@ -655,7 +655,10 @@ export interface OutputState {
 export interface SyncStateRequest {
   /** The poll of StreamHub succeeded: `agents.last_poll_at` advances. */
   poll_ok: boolean;
-  /** Every 60 s: all rows. An input missing from a full snapshot becomes free, never deleted. */
+  /**
+   * Every 60 s: all rows. An input missing from a full snapshot becomes free, an output missing
+   * from it is marked not present (`outputs.present`); neither is ever deleted.
+   */
   full: boolean;
   inputs: InputState[];
   outputs: OutputState[];

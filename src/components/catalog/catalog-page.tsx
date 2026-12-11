@@ -98,6 +98,7 @@ const matrixGroups: { kind: OutputKind; outputs: MatrixOutput[] }[] = [
       { id: "s1", kind: "sdi", name: "SDI 1", locked: false, state: "playing", sourceName: "Piazza Duomo" },
       { id: "s2", kind: "sdi", name: "SDI 2", locked: false, state: "stopped", sourceName: null },
       { id: "s3", kind: "sdi", name: "SDI 3", locked: true, state: "playing", sourceName: "Inviata Senato" },
+      { id: "s4", kind: "sdi", name: "SDI 4", locked: false, state: "absent", sourceName: null },
     ],
   },
   {
@@ -120,6 +121,9 @@ const matrixCells: Record<string, RouteCell> = {
   "b:s3": "current",
   "a:s3": "locked",
   "c:s3": "locked",
+  "a:s4": "absent",
+  "b:s4": "absent",
+  "c:s4": "absent",
   "a:n1": "current",
   "b:n1": "readonly",
   "c:n1": "readonly",

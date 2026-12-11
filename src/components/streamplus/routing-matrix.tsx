@@ -9,6 +9,7 @@ import {
   Lock,
   Minus,
   TriangleAlert,
+  Unplug,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -64,6 +65,7 @@ const stateView: Record<OutputState, { icon: LucideIcon; label: MessageKey; tone
   paused: { icon: CirclePause, label: "regia.output.paused", tone: "text-warn" },
   stopped: { icon: CircleStop, label: "regia.output.stopped", tone: "text-offline" },
   error: { icon: TriangleAlert, label: "regia.output.error", tone: "text-error" },
+  absent: { icon: Unplug, label: "regia.output.absent", tone: "text-offline" },
 };
 
 const cellBase =
@@ -113,6 +115,14 @@ export function RoutingMatrix({
         <div className={cn(cellBase, "border-line text-text-muted")}>
           <Lock aria-hidden="true" className="size-5 shrink-0 text-offline" />
           {t("regia.cell.locked")}
+        </div>
+      );
+    }
+    if (state === "absent") {
+      return (
+        <div className={cn(cellBase, "border-transparent text-text-muted")}>
+          <Unplug aria-hidden="true" className="size-5 shrink-0 text-offline" />
+          <span className="sr-only">{t("regia.output.absent")}</span>
         </div>
       );
     }

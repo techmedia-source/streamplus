@@ -33,6 +33,7 @@ const KNOWN: Record<string, MessageKey> = {
   agent_already_revoked: "err.agentRevoked",
   streamhub_read_only: "err.hubReadOnly",
   firmware_unknown: "err.firmwareUnknown",
+  output_not_present: "err.outputAbsent",
   push_denied: "push.err.denied",
   push_not_configured: "push.err.notConfigured",
   // Sign-in service codes

@@ -92,6 +92,12 @@ describe("Matrix rows and columns", () => {
     expect(outputState({ kind: "ip", status: 1 })).toBe("stopped");
     expect(outputState({ kind: "ip", status: 3 })).toBe("error");
   });
+
+  it("shows an output missing from the last full snapshot as absent, whatever its code", () => {
+    expect(outputState({ kind: "sdi", status: 2, present: false })).toBe("absent");
+    expect(outputState({ kind: "ip", status: 3, present: false })).toBe("absent");
+    expect(outputState({ kind: "sdi", status: 2, present: true })).toBe("playing");
+  });
 });
 
 describe("Matrix cells", () => {
@@ -101,6 +107,13 @@ describe("Matrix cells", () => {
   it("marks the input an output carries now", () => {
     expect(routeCell(sdi, "a", none)).toBe("current");
     expect(routeCell(sdi, "b", none)).toBe("available");
+  });
+
+  it("offers no command on an output that is not present", () => {
+    const absent = { ...sdi, input_id: null, present: false };
+    expect(routeCell(absent, "a", none)).toBe("absent");
+    expect(routeCell({ ...sdi, present: false }, "a", none)).toBe("absent");
+    expect(routeCell(absent, "b", new Map([["o1", "b"]]))).toBe("absent");
   });
 
   it("disables a locked output for every other input", () => {

@@ -41,6 +41,26 @@ export function previewCall<T>(token: string, fn: string, body: unknown): Promis
   return rpc<T>(env("SUPABASE_SERVICE_ROLE_KEY"), token, fn, body);
 }
 
+/**
+ * One live frame on the private topic `preview:{input_id}`, sent the way the `agent-preview` Edge
+ * Function sends it: over the HTTP interface of Realtime, so that no frame is written to the
+ * database (`realtime.send` stores every message in `realtime.messages`). False when it fails.
+ */
+export async function broadcastPreviewFrame(topic: string, frame: unknown): Promise<boolean> {
+  const key = env("SUPABASE_SERVICE_ROLE_KEY");
+  try {
+    const response = await fetch(`${env("SUPABASE_URL")}/realtime/v1/api/broadcast`, {
+      method: "POST",
+      headers: { "content-type": "application/json", apikey: key, Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ messages: [{ topic, event: "frame", payload: frame, private: true }] }),
+    });
+    await response.body?.cancel();
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 /** The successful answer, or the Agent error code as an exception. */
 export function unwrap<T>(result: AgentResult<T>): { ok: true } & T {
   if (!result.ok) throw new Error(result.error);

@@ -886,6 +886,7 @@ export type Database = {
           mode: string | null
           name: string | null
           org_id: string
+          present: boolean
           status: number
           streamhub_id: string
           updated_at: string
@@ -902,6 +903,7 @@ export type Database = {
           mode?: string | null
           name?: string | null
           org_id: string
+          present?: boolean
           status?: number
           streamhub_id: string
           updated_at?: string
@@ -917,6 +919,7 @@ export type Database = {
           mode?: string | null
           name?: string | null
           org_id?: string
+          present?: boolean
           status?: number
           streamhub_id?: string
           updated_at?: string
@@ -1324,6 +1327,7 @@ export type Database = {
         }
         Returns: string
       }
+      realtime_message_count: { Args: { _topic: string }; Returns: number }
       register_agent: {
         Args: { _ip?: string; _token: string; _version?: string }
         Returns: Json

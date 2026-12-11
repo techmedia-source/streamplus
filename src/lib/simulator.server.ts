@@ -7,6 +7,7 @@ import {
   AGENT_RPC,
   COMMAND_ERROR,
   parseInputState,
+  previewTopic,
   PREVIEW_MAX_BYTES,
   type Command,
   type CompleteCommandRequest,
@@ -24,7 +25,14 @@ import {
   type SyncStateResponse,
 } from "@/contracts/agent-contract";
 
-import { agentCall, previewCall, sha256Hex, simAgentToken, unwrap } from "./agent-api.server";
+import {
+  agentCall,
+  broadcastPreviewFrame,
+  previewCall,
+  sha256Hex,
+  simAgentToken,
+  unwrap,
+} from "./agent-api.server";
 import type { AlertEvent } from "./alerts";
 import { isPreviewHost } from "./environment";
 import { PREVIEW_BUCKET, previewPath } from "./inputs";
@@ -368,7 +376,7 @@ type PreviewGrant = { watched: boolean; org_id: string; path?: string };
 
 /**
  * Broadcasts fake live preview frames on `preview:{input_id}` the way the `agent-preview` Edge
- * Function does (`agent_authorize_preview`, then `agent_commit_preview`), and tells the page which
+ * Function does (`agent_authorize_preview`, then the HTTP broadcast of Realtime), and tells the page which
  * inputs are being watched now, so that it draws frames only for those.
  */
 export async function sendSimulatedFrames(
@@ -388,12 +396,7 @@ export async function sendSimulatedFrames(
       _mode: "live",
     });
     if (!grant.ok || !grant.watched) continue;
-    const committed = await previewCall<{ sent: boolean }>(token, "agent_commit_preview", {
-      _input_id: inputId,
-      _mode: "live",
-      _frame: frame,
-    });
-    if (committed.ok && committed.sent) sent += 1;
+    if (await broadcastPreviewFrame(previewTopic(inputId), frame)) sent += 1;
   }
 
   const inputs = await db.from("inputs").select("id").eq("streamhub_id", hubId);

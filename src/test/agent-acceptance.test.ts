@@ -63,13 +63,20 @@ const keyHeaders = (key: string): Record<string, string> => ({
 });
 
 /** One call as the Agent makes it. `token: null` sends no token at all. */
-async function agent(token: string | null, fn: string, body: unknown = {}, key = ANON): Promise<Json> {
+async function agent(
+  token: string | null,
+  fn: string,
+  body: unknown = {},
+  key = ANON,
+  extra: Record<string, string> = {},
+): Promise<Json> {
   const response = await fetch(`${URL_}/rest/v1/rpc/${fn}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       ...keyHeaders(key),
       ...(token === null ? {} : { [AGENT_TOKEN_HEADER]: token }),
+      ...extra,
     },
     body: JSON.stringify(body),
   });
@@ -401,6 +408,125 @@ describe.skipIf(!enabled)("Agent interface v1: acceptance on the real project", 
     expect(legacy["ok"]).toBe(true);
     expect(await agent(tok.a, AGENT_RPC.reportEvent, { _event: "agent.offline", _payload: {} })).toEqual({ ok: false, error: "invalid_event" });
   });
+
+  it("a full snapshot without an output marks it not present, keeps its name and refuses commands to it", async () => {
+    const outputs = [
+      { kind: "sdi", hub_key: "1", name: "SDI 1", status: 2, input_uid: "a1", lockstate: false },
+      { kind: "ip", hub_key: "yt", name: "YouTube", status: 1, input_uid: null, mode: "RTMP" },
+    ];
+    const inputs = [input("a1", 3, true), input("a2", 2), input("a3", 1)];
+    const outputRow = () =>
+      must<{ id: string; name: string; present: boolean; input_id: string | null } | null>(
+        admin.from("outputs").select("id, name, present, input_id").eq("id", ids.outA["sdi/1"]).maybeSingle(),
+      );
+    await agent(tok.a, AGENT_RPC.syncState, { poll_ok: true, full: true, inputs, outputs });
+    expect(await outputRow()).toEqual({ id: ids.outA["sdi/1"], name: "SDI 1", present: true, input_id: ids.a["a1"] });
+    const logged = await newCommand(org.a, hub.a, ids.a["a1"] ?? null, "route.sdi", { output_id: ids.outA["sdi/1"] });
+    await agent(tok.a, AGENT_RPC.fetchCommands, { max: 50 });
+
+    // A partial sync that leaves the output out changes nothing.
+    await agent(tok.a, AGENT_RPC.syncState, { poll_ok: true, full: false, inputs: [], outputs: [outputs[1]] });
+    expect((await outputRow())?.present).toBe(true);
+
+    // A full one marks it: the row stays with its name, it carries no input any more.
+    const snapshot = await agent(tok.a, AGENT_RPC.syncState, { poll_ok: true, full: true, inputs, outputs: [outputs[1]] });
+    expect(snapshot["ok"]).toBe(true);
+    expect((snapshot["outputs"] as { id: string }[]).map((row) => row.id)).toContain(ids.outA["sdi/1"]);
+    expect(await outputRow()).toEqual({ id: ids.outA["sdi/1"], name: "SDI 1", present: false, input_id: null });
+    expect((await commandRow(logged))["params"]).toEqual({ output_id: ids.outA["sdi/1"] });
+    const other = await must<{ present: boolean }>(admin.from("outputs").select("present").eq("id", ids.outA["ip/yt"]).single());
+    expect(other.present).toBe(true);
+
+    // No command goes to an output that is not there.
+    const refused = await admin.from("commands")
+      .insert({ org_id: org.a, streamhub_id: hub.a, input_id: ids.a["a1"], type: "route.sdi", params: { output_id: ids.outA["sdi/1"] } })
+      .select("id");
+    expect(refused.error?.message).toBe("output_not_present");
+
+    // It comes back with the same id as soon as the Agent reports it again, even in a partial sync.
+    await agent(tok.a, AGENT_RPC.syncState, { poll_ok: true, full: false, inputs: [], outputs: [outputs[0]] });
+    expect(await outputRow()).toEqual({ id: ids.outA["sdi/1"], name: "SDI 1", present: true, input_id: ids.a["a1"] });
+  }, 40_000);
+
+  it("x-agent-ip counts wrong tokens per Agent address, and only from the service role key", async () => {
+    const stampIp = (n: number) => `198.51.100.${(stamp % 200) + n}`;
+    const blocked = { "x-agent-ip": stampIp(1) };
+    const authorize = (token: string, extra: Record<string, string>, key = SERVICE) =>
+      key === SERVICE
+        ? agent(token, "agent_authorize_preview", { _input_id: ids.a["a1"], _mode: "live" }, SERVICE, extra)
+        : agent(token, AGENT_RPC.fetchCommands, {}, key, extra);
+    for (let attempt = 1; attempt <= 10; attempt += 1) {
+      expect(await authorize(randomToken(), blocked), `attempt ${attempt}`).toEqual({ ok: false, error: "unauthorized" });
+    }
+    // That address is blocked, even with a good token...
+    expect(await authorize(tok.a, blocked)).toEqual({ ok: false, error: "rate_limited" });
+    // ...the previews of an Agent at another address are not.
+    expect((await authorize(tok.a, { "x-agent-ip": stampIp(2) }))["ok"]).toBe(true);
+    // Sent by anybody else the header counts for nothing: the caller cannot pass for the blocked address...
+    expect((await authorize(tok.a, blocked, ANON))["ok"]).toBe(true);
+    // ...nor move its own wrong tokens onto somebody else's address.
+    const victim = { "x-agent-ip": stampIp(3) };
+    expect(await authorize(randomToken(), victim, ANON)).toEqual({ ok: false, error: "unauthorized" });
+    const failures = await must<unknown[]>(admin.from("agent_auth_failures").select("ip").eq("ip", stampIp(3)));
+    expect(failures).toEqual([]);
+  }, 40_000);
+
+  it("a live preview reaches whoever is watching and never grows realtime.messages", async () => {
+    const inputId = ids.a["a1"] ?? "";
+    const topic = `preview:${inputId}`;
+    const viewer = await must<{ id: string }[]>(admin.from("profiles").select("id").limit(1));
+    expect(viewer.length, "one existing account is needed to hold the watch session").toBe(1);
+    await must(admin.from("watch_sessions").upsert({ input_id: inputId, user_id: viewer[0]?.id }));
+    const stored = () => must<number>(admin.rpc("realtime_message_count", { _topic: topic }));
+    const before = await stored();
+
+    const client = createClient(URL_, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
+    const received: { jpeg_base64?: string; audio_levels?: unknown }[] = [];
+    const channel = client
+      .channel(topic, { config: { private: true } })
+      .on("broadcast", { event: "frame" }, (message) => received.push(message["payload"]));
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("preview channel did not join")), 15_000);
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+    });
+
+    const frame = new Uint8Array(140 * 1024);
+    frame.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]);
+    frame.set([0xff, 0xd9], frame.length - 2);
+    const FRAMES = 5;
+    for (let sent = 0; sent < FRAMES; sent += 1) {
+      await must(admin.from("watch_sessions").upsert({ input_id: inputId, user_id: viewer[0]?.id }));
+      const response = await fetch(`${PREVIEW_URL}?input_id=${inputId}&mode=live`, {
+        method: "POST",
+        headers: {
+          "content-type": "image/jpeg",
+          "x-audio-levels": JSON.stringify([{ peak: -12, decay: -20 }]),
+          [AGENT_TOKEN_HEADER]: tok.a,
+          ...keyHeaders(ANON),
+        },
+        body: frame as unknown as BodyInit,
+      });
+      expect(await response.json(), `frame ${sent + 1}`).toEqual({ ok: true, sent: true });
+      await sleep(1_100);
+    }
+    for (let waited = 0; received.length < FRAMES && waited < 10_000; waited += 200) await sleep(200);
+    await client.removeChannel(channel);
+    await admin.from("watch_sessions").delete().eq("input_id", inputId);
+
+    expect(received).toHaveLength(FRAMES);
+    expect(received[0]?.jpeg_base64?.length).toBe(Math.ceil(frame.length / 3) * 4);
+    expect(received[0]?.audio_levels).toEqual([{ peak: -12, decay: -20 }]);
+    // Five frames of about 190 KB went out: not one row was written for them.
+    expect(await stored()).toBe(before);
+    // The database refuses to carry a live frame at all.
+    expect(await agent(tok.a, "agent_commit_preview", { _input_id: inputId, _mode: "live", _frame: { jpeg_base64: "x" } }, SERVICE))
+      .toEqual({ ok: false, error: "invalid_payload" });
+  }, 60_000);
 
   it("agent-preview refuses a non-JPEG and a file over 150 KB; live on an unwatched input sends nothing", async () => {
     const jpeg = (size: number) => {

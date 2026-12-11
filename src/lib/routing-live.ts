@@ -21,9 +21,10 @@ export type OutputRow = Pick<
   | "lockstate"
   | "mode"
   | "message"
+  | "present"
 >;
 const OUTPUT_COLUMNS =
-  "id, streamhub_id, kind, hub_key, name, custom_name, status, input_id, lockstate, mode, message";
+  "id, streamhub_id, kind, hub_key, name, custom_name, status, input_id, lockstate, mode, message, present";
 
 /** Safety net behind Realtime: picks up removed rows and anything missed while offline. */
 const OUTPUTS_RESYNC_MS = 30_000;
@@ -62,6 +63,7 @@ export function useLiveOutputs(orgId: string) {
         lockstate: row.lockstate ?? false,
         mode: row.mode ?? null,
         message: row.message ?? null,
+        present: row.present ?? true,
       };
       queryClient.setQueryData<OutputRow[]>(outputsKey(orgId), (current) => {
         if (!current) return current;

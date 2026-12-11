@@ -24,10 +24,22 @@ export function routeCommandType(kind: OutputKind): CommandType | null {
 
 export const ROUTE_COMMANDS: readonly string[] = [COMMAND.routeSdi, COMMAND.routeIp];
 
-export type OutputState = "playing" | "paused" | "stopped" | "error";
+export type OutputState = "playing" | "paused" | "stopped" | "error" | "absent";
 
-/** What an output is doing, from the StreamHub code of its kind. */
-export function outputState({ kind, status }: { kind: OutputKind; status: number }): OutputState {
+/**
+ * What an output is doing, from the StreamHub code of its kind. An output missing from the last
+ * full snapshot of the Agent is "absent": the row stays, for the names in the Registro.
+ */
+export function outputState({
+  kind,
+  status,
+  present = true,
+}: {
+  kind: OutputKind;
+  status: number;
+  present?: boolean | undefined;
+}): OutputState {
+  if (!present) return "absent";
   if (kind === "ip") {
     if (status === IP_OUTPUT.running) return "playing";
     return status === IP_OUTPUT.error ? "error" : "stopped";
@@ -116,13 +128,22 @@ export type RouteCell =
   | "locked"
   /** No command exists for this kind of output (NDI). */
   | "readonly"
+  /** The output is not on the StreamHub any more: no command. */
+  | "absent"
   | "available";
 
 export function routeCell(
-  output: { id: string; kind: OutputKind; input_id: string | null; lockstate: boolean },
+  output: {
+    id: string;
+    kind: OutputKind;
+    input_id: string | null;
+    lockstate: boolean;
+    present?: boolean | undefined;
+  },
   inputId: string,
   pending: ReadonlyMap<string, string>,
 ): RouteCell {
+  if (output.present === false) return "absent";
   if (output.input_id === inputId) return "current";
   if (routeCommandType(output.kind) === null) return "readonly";
   if (output.lockstate) return "locked";
