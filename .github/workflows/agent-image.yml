@@ -1,5 +1,4 @@
 # Builds and publishes the StreamPlus Agent image when a tag agent-v* is created.
-# ORGANIZZAZIONE is a placeholder: replace it with the GitHub organization that owns the image.
 name: Agent image
 
 on:
@@ -8,7 +7,7 @@ on:
       - "agent-v*"
 
 env:
-  IMAGE: ghcr.io/ORGANIZZAZIONE/streamplus-agent
+  IMAGE: ghcr.io/techmedia-source/streamplus-agent
 
 jobs:
   test:

@@ -85,6 +85,6 @@ Fatto (via libera dell'11/12/2026): agents.dry_run e agents.started_at, agent_he
 
 - Fatto (11/12/2026): i membri leggono agents.revoked_at e agents.registered_at; token_hash e wake_topic restano nascosti.
 - Fatto (11/12/2026): test per ruolo (e2e/pages_by_role.py) con cinque utenti temporanei creati e cancellati dal test stesso (owner, admin, regia, operatore, viewer): 16 pagine per ruolo, nessuna lettura rifiutata; pulizia verificata anche fermando il test a metà. L'elenco delle pagine che falliscono va sempre mandato all'utente prima di correggerle.
-- [ ] ORGANIZZAZIONE in .github/workflows/agent-image.yml e nel README: la decide l'utente; poi impostare AGENT_IMAGE.
+- [x] Destinazione dell'immagine scelta dall'utente: ghcr.io/techmedia-source/streamplus-agent, aggiornata in .github/workflows/agent-image.yml e nel README. AGENT_IMAGE resta da impostare dopo la pubblicazione dell'immagine.
 - [ ] Non provato qui: costruzione dell'immagine Docker (amd64/arm64), flusso GitHub Actions, StreamHub vero. Cinque punti da verificare al primo collegamento sono in agent/README.md.
 - [ ] Conferma dell'utente: record.start / record.stop sull'unità restano "Fatto" senza conferma, perché StreamHub non riporta quello stato; nel Registro il filtro "Fallito" comprende anche i "Non confermato".

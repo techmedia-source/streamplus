@@ -42,7 +42,7 @@ docker run -d --name streamplus-agent \
   -v streamplus-agent:/data \
   --read-only --tmpfs /tmp:rw,size=16m --cap-drop ALL --security-opt no-new-privileges \
   --restart unless-stopped \
-  ghcr.io/ORGANIZZAZIONE/streamplus-agent:1
+  ghcr.io/techmedia-source/streamplus-agent:1
 ```
 
 Al primo avvio l'Agent scambia il token monouso con un token permanente e lo salva in
@@ -114,7 +114,7 @@ docker run -d --name streamplus-agent \
   -v streamplus-agent:/data \
   --read-only --tmpfs /tmp:rw,size=16m --cap-drop ALL --security-opt no-new-privileges \
   --restart unless-stopped \
-  ghcr.io/ORGANIZZAZIONE/streamplus-agent:1
+  ghcr.io/techmedia-source/streamplus-agent:1
 ```
 
 Non serve un nuovo token: il volume `streamplus-agent` conserva la registrazione. In alternativa
@@ -126,7 +126,7 @@ firmware dalle Impostazioni di StreamPlus: fino ad allora nessun comando viene c
 ## Aggiornamento
 
 ```sh
-docker pull ghcr.io/ORGANIZZAZIONE/streamplus-agent:1
+docker pull ghcr.io/techmedia-source/streamplus-agent:1
 docker rm -f streamplus-agent
 # poi lo stesso docker run dell'installazione, senza STREAMPLUS_ENROLL_TOKEN
 ```
@@ -266,6 +266,6 @@ npm run build
 docker build -t streamplus-agent .
 ```
 
-L'immagine viene costruita e pubblicata su `ghcr.io/ORGANIZZAZIONE/streamplus-agent` dal flusso
+L'immagine viene costruita e pubblicata su `ghcr.io/techmedia-source/streamplus-agent` dal flusso
 `.github/workflows/agent-image.yml` quando si crea un tag `agent-v*` (per esempio `agent-v1.0.0`,
-che pubblica `1.0.0`, `1.0` e `1`). `ORGANIZZAZIONE` è un segnaposto da sostituire.
+che pubblica `1.0.0`, `1.0` e `1`).
