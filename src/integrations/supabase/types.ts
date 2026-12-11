@@ -14,6 +14,54 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_name: string | null
+          after: Json | null
+          before: Json | null
+          created_at: string
+          id: string
+          org_id: string
+          subject_label: string | null
+          target_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_name?: string | null
+          after?: Json | null
+          before?: Json | null
+          created_at?: string
+          id?: string
+          org_id: string
+          subject_label?: string | null
+          target_user_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_name?: string | null
+          after?: Json | null
+          before?: Json | null
+          created_at?: string
+          id?: string
+          org_id?: string
+          subject_label?: string | null
+          target_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_events_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_auth_failures: {
         Row: {
           created_at: string
@@ -32,6 +80,58 @@ export type Database = {
           ip?: string
         }
         Relationships: []
+      }
+      agent_enrollments: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          org_id: string
+          revoked_at: string | null
+          streamhub_id: string
+          token_hash: string
+          used_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          org_id: string
+          revoked_at?: string | null
+          streamhub_id: string
+          token_hash: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          org_id?: string
+          revoked_at?: string | null
+          streamhub_id?: string
+          token_hash?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_enrollments_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_enrollments_streamhub_id_fkey"
+            columns: ["streamhub_id"]
+            isOneToOne: false
+            referencedRelation: "streamhubs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       agent_events: {
         Row: {
@@ -117,6 +217,7 @@ export type Database = {
           last_poll_at: string | null
           last_seen_at: string | null
           org_id: string
+          registered_at: string
           revoked_at: string | null
           status: string
           streamhub_id: string
@@ -131,6 +232,7 @@ export type Database = {
           last_poll_at?: string | null
           last_seen_at?: string | null
           org_id: string
+          registered_at?: string
           revoked_at?: string | null
           status?: string
           streamhub_id: string
@@ -144,6 +246,7 @@ export type Database = {
           last_poll_at?: string | null
           last_seen_at?: string | null
           org_id?: string
+          registered_at?: string
           revoked_at?: string | null
           status?: string
           streamhub_id?: string
@@ -770,6 +873,7 @@ export type Database = {
       }
       outputs: {
         Row: {
+          custom_name: string | null
           hub_key: string
           id: string
           input_id: string | null
@@ -785,6 +889,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          custom_name?: string | null
           hub_key: string
           id?: string
           input_id?: string | null
@@ -799,6 +904,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          custom_name?: string | null
           hub_key?: string
           id?: string
           input_id?: string | null
@@ -1000,6 +1106,10 @@ export type Database = {
     Functions: {
       accept_invitation: { Args: { _token: string }; Returns: string }
       acknowledge_alert: { Args: { _id: string }; Returns: undefined }
+      add_streamhub: {
+        Args: { _location: string; _name: string; _org: string }
+        Returns: Json
+      }
       agent_report_event: {
         Args: {
           _event: string
@@ -1009,6 +1119,7 @@ export type Database = {
         }
         Returns: Json
       }
+      audit_person: { Args: { _user: string }; Returns: Json }
       can_assign_role: {
         Args: {
           _actor: Database["public"]["Enums"]["org_role"]
@@ -1056,6 +1167,7 @@ export type Database = {
       }
       close_alert: { Args: { _id: string; _note: string }; Returns: string }
       command_read_scope: { Args: { _org: string }; Returns: string }
+      create_agent_enrollment: { Args: { _hub: string }; Returns: Json }
       create_invitation: {
         Args: {
           _email: string
@@ -1069,6 +1181,40 @@ export type Database = {
       has_fresh_code: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_org_access: { Args: { _org: string }; Returns: boolean }
       is_org_member: { Args: { _org: string }; Returns: boolean }
+      issue_agent_enrollment: { Args: { _hub: string }; Returns: Json }
+      list_admin_log: {
+        Args: {
+          _action?: string
+          _before?: string
+          _before_id?: string
+          _from?: string
+          _limit?: number
+          _org: string
+          _search?: string
+          _to?: string
+          _user?: string
+        }
+        Returns: {
+          action: string
+          actor_id: string
+          after: Json
+          before: Json
+          created_at: string
+          id: string
+          subject_label: string
+          target_user_id: string
+          user_email: string
+          user_name: string
+        }[]
+      }
+      list_admin_log_users: {
+        Args: { _org: string }
+        Returns: {
+          user_email: string
+          user_id: string
+          user_name: string
+        }[]
+      }
       list_command_log: {
         Args: {
           _before?: string
@@ -1123,6 +1269,22 @@ export type Database = {
           user_id: string
         }[]
       }
+      log_admin_event: {
+        Args: {
+          _action: string
+          _actor?: string
+          _after: Json
+          _before: Json
+          _org: string
+          _subject: string
+          _target?: string
+        }
+        Returns: undefined
+      }
+      log_member_mfa_reset: {
+        Args: { _actor: string; _org: string; _user: string }
+        Returns: undefined
+      }
       my_org_role: {
         Args: { _org: string }
         Returns: Database["public"]["Enums"]["org_role"]
@@ -1142,6 +1304,19 @@ export type Database = {
         }
         Returns: string
       }
+      register_agent: {
+        Args: { _ip?: string; _token: string; _version?: string }
+        Returns: Json
+      }
+      remove_streamhub: { Args: { _hub: string }; Returns: undefined }
+      rename_input: {
+        Args: { _input: string; _name: string }
+        Returns: undefined
+      }
+      rename_output: {
+        Args: { _name: string; _output: string }
+        Returns: undefined
+      }
       report_alert_push: {
         Args: { _alert: string; _notified: number; _recipients: number }
         Returns: undefined
@@ -1154,6 +1329,7 @@ export type Database = {
         Args: { _event: string; _input: string; _key: string; _org: string }
         Returns: number
       }
+      revoke_agent: { Args: { _agent: string }; Returns: undefined }
       revoke_invitation: { Args: { _id: string }; Returns: undefined }
       run_watchdog: { Args: Record<PropertyKey, never>; Returns: number }
       save_push_subscription: {
@@ -1216,6 +1392,11 @@ export type Database = {
       sim_touch_previews: {
         Args: { _hub: string; _inputs: string[] }
         Returns: number
+      }
+      streamhub_enrollment: { Args: { _hub: string }; Returns: string }
+      update_streamhub: {
+        Args: { _hub: string; _location: string; _name: string }
+        Returns: undefined
       }
     }
     Enums: {

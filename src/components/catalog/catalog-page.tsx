@@ -10,7 +10,9 @@ import {
   BrandLogo,
   BrandMark,
   CommandButton,
+  AdminLogList,
   CommandLogList,
+  CommandSnippet,
   CommandStatusRow,
   CommandToast,
   ConfirmSheet,
@@ -38,6 +40,7 @@ import {
   Timecode,
   VuMeter,
   type CommandState,
+  type AdminLogEntry,
   type LogEntry,
   type MatrixOutput,
   type MatrixRow,
@@ -45,6 +48,7 @@ import {
 } from "@/components/streamplus";
 import { EMPTY_INPUT_STATE, type InputState } from "@/contracts/agent-contract";
 import { useI18n } from "@/i18n";
+import { AGENT_IMAGE_PROVISIONAL, dockerRunCommand } from "@/lib/agent-install";
 import { brandLabelKey } from "@/lib/brand";
 import { useNow } from "@/lib/freshness";
 import { STAGE_ORDER } from "@/lib/inputs";
@@ -123,6 +127,41 @@ const matrixCells: Record<string, RouteCell> = {
 };
 const matrixCell = (row: MatrixRow, output: MatrixOutput): RouteCell =>
   matrixCells[`${row.id}:${output.id}`] ?? "available";
+
+const adminLogEntries: AdminLogEntry[] = [
+  {
+    id: "a1",
+    time: "11/12/2026, 07:12:40",
+    user: "Giulia Ferri",
+    action: "Nome dell'uscita cambiato",
+    subject: "SDI 1",
+    changes: ["Nome: vuoto → Regia 1"],
+  },
+  {
+    id: "a2",
+    time: "11/12/2026, 07:10:02",
+    user: "Agent",
+    action: "Agent registrato",
+    subject: "StreamHub Milano",
+    changes: ["Versione: 1.0.0"],
+  },
+  {
+    id: "a3",
+    time: "11/12/2026, 07:04:18",
+    user: "Marco Bassi",
+    action: "Ruolo cambiato",
+    subject: "Sara Conti",
+    changes: ["Ruolo: Operatore → Regia"],
+  },
+  {
+    id: "a4",
+    time: "11/12/2026, 06:58:51",
+    user: "Marco Bassi",
+    action: "StreamHub aggiunto",
+    subject: "StreamHub Milano",
+    changes: ["Nome: StreamHub Milano", "Posizione: Regia Milano, rack 2"],
+  },
+];
 
 const logEntries: LogEntry[] = [
   { id: "1", time: "10/12/2026, 20:41:07", user: "Rita Regia", input: "Piazza Duomo", command: "Manda su uscita SDI", params: "→ SDI 1 (SDI) · sostituisce Studio mobile", phase: "done", error: null, duration: "820 ms" },
@@ -1105,6 +1144,33 @@ export function CatalogPage() {
           <div className="grid gap-4">
             <CommandLogList entries={logEntries} layout="table" />
             <CommandLogList entries={logEntries.slice(0, 2)} layout="cards" />
+          </div>
+        </Showcase>
+
+        <Showcase title="AdminLogList" description={t("catalog.adminLog.desc")}>
+          <div className="grid gap-4">
+            <AdminLogList entries={adminLogEntries} layout="table" />
+            <AdminLogList entries={adminLogEntries.slice(0, 2)} layout="cards" />
+          </div>
+        </Showcase>
+
+        <Showcase title="CommandSnippet" description={t("catalog.snippet.desc")}>
+          <div className="grid gap-4">
+            <CommandSnippet
+              label={t("install.command.label")}
+              copyLabel={t("install.copy")}
+              notice={t("install.provisional")}
+              command={dockerRunCommand({
+                image: AGENT_IMAGE_PROVISIONAL,
+                backendUrl: "https://example.supabase.co",
+                token: "0000000000000000000000000000000000000000000000000000000000000000",
+              })}
+            />
+            <CommandSnippet
+              label={t("install.command.label")}
+              copyLabel={t("install.copy")}
+              command="docker ps --filter name=streamplus-agent"
+            />
           </div>
         </Showcase>
 

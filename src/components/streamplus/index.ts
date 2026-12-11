@@ -41,3 +41,5 @@ export {
   type AlertNoteSheetBodyProps,
   type AlertNoteSheetProps,
 } from "./alert-note-sheet";
+export { CommandSnippet, type CommandSnippetProps } from "./command-snippet";
+export { AdminLogList, type AdminLogEntry, type AdminLogListProps } from "./admin-log-list";

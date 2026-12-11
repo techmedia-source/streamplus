@@ -143,8 +143,10 @@ export function toCsv(header: readonly string[], rows: readonly CsvCell[][], del
   return `\uFEFF${lines.join("\r\n")}\r\n`;
 }
 
-export function logFileName(now: Date): string {
+export function logFileName(now: Date, kind: "comandi" | "amministrazione" = "comandi"): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
-  return `streamplus-registro-${stamp}.csv`;
+  return kind === "comandi"
+    ? `streamplus-registro-${stamp}.csv`
+    : `streamplus-registro-${kind}-${stamp}.csv`;
 }

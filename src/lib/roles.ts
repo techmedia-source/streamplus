@@ -16,6 +16,11 @@ export function canManageMembers(actor: OrgRole | undefined): boolean {
   return actor === "owner" || actor === "admin";
 }
 
+/** Owner and admin open the settings: StreamHubs, names, users and roles. */
+export function canManageSettings(actor: OrgRole | undefined): boolean {
+  return actor === "owner" || actor === "admin";
+}
+
 /** Owner and admin install the Agent of a StreamHub; everyone else asks them. */
 export function canInstallAgent(actor: OrgRole | undefined): boolean {
   return actor === "owner" || actor === "admin";
@@ -24,6 +29,11 @@ export function canInstallAgent(actor: OrgRole | undefined): boolean {
 /** Owner, admin and regia direct the broadcast: they route inputs to outputs and assign inputs. */
 export function canDirect(actor: OrgRole | undefined): boolean {
   return actor === "owner" || actor === "admin" || actor === "regia";
+}
+
+/** Owner, admin and regia assign inputs to operators. Mirror of the policies on `input_assignments`. */
+export function canAssignInputs(actor: OrgRole | undefined): boolean {
+  return canDirect(actor);
 }
 
 /**

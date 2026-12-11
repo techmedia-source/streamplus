@@ -14,9 +14,11 @@ interface RegistroSearch {
   esito?: string;
   /** Part of an input or output name, as it was when the command was sent. */
   cerca?: string;
+  /** Which log: commands when missing, "amministrazione" for the changes to the settings. */
+  vista?: string;
 }
 
-const KEYS = ["da", "a", "utente", "ingresso", "tipo", "esito", "cerca"] as const;
+const KEYS = ["da", "a", "utente", "ingresso", "tipo", "esito", "cerca", "vista"] as const;
 
 export const Route = createFileRoute("/_authenticated/altro_/registro")({
   validateSearch: (search: Record<string, unknown>): RegistroSearch => {

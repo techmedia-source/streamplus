@@ -15,6 +15,7 @@ export type OutputRow = Pick<
   | "kind"
   | "hub_key"
   | "name"
+  | "custom_name"
   | "status"
   | "input_id"
   | "lockstate"
@@ -22,7 +23,7 @@ export type OutputRow = Pick<
   | "message"
 >;
 const OUTPUT_COLUMNS =
-  "id, streamhub_id, kind, hub_key, name, status, input_id, lockstate, mode, message";
+  "id, streamhub_id, kind, hub_key, name, custom_name, status, input_id, lockstate, mode, message";
 
 /** Safety net behind Realtime: picks up removed rows and anything missed while offline. */
 const OUTPUTS_RESYNC_MS = 30_000;
@@ -55,6 +56,7 @@ export function useLiveOutputs(orgId: string) {
         kind: row.kind,
         hub_key: row.hub_key,
         name: row.name ?? null,
+        custom_name: row.custom_name ?? null,
         status: row.status ?? 0,
         input_id: row.input_id ?? null,
         lockstate: row.lockstate ?? false,

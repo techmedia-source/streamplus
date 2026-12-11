@@ -57,10 +57,12 @@ interface OutputLike {
   kind: OutputKind;
   hub_key: string;
   name: string | null;
+  /** Name the organization gave the output; it comes before the one StreamHub reports. */
+  custom_name?: string | null | undefined;
 }
 
-export function outputName({ name, kind, hub_key }: Omit<OutputLike, "id">): string {
-  return name?.trim() || `${kind.toUpperCase()} ${hub_key}`;
+export function outputName({ custom_name, name, kind, hub_key }: Omit<OutputLike, "id">): string {
+  return custom_name?.trim() || name?.trim() || `${kind.toUpperCase()} ${hub_key}`;
 }
 
 /** Outputs by kind (SDI, NDI, IP), each group by name; kinds without outputs are left out. */

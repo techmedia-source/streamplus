@@ -36,5 +36,14 @@ export const resetMemberAuthenticators = createServerFn({ method: "POST" })
       }
       removed += 1;
     }
+    // The administration log is written by the database, on behalf of the owner who asked.
+    const logged = await supabaseAdmin.rpc("log_member_mfa_reset", {
+      _org: data.orgId,
+      _actor: context.userId,
+      _user: data.userId,
+    });
+    if (logged.error) {
+      console.error("[resetMemberAuthenticators] log failed", logged.error.message);
+    }
     return { ok: true as const, removed };
   });

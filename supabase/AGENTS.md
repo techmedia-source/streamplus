@@ -4,3 +4,4 @@
 - This project cannot create Supabase Edge Functions from here (writes under `supabase/functions/` are blocked): one the owner needs is delivered as a file with deploy instructions. Why: platform limit.
 - Preview files of a deleted organization are removed by `send-push`, called by a Database Webhook on `organizations` (delete). Why: the database cannot delete stored files.
 - Members may update only `organizations.name` (column grant); every other organization field is written by its SECURITY DEFINER function. Why: suspension and deletion must not be editable.
+- The Agent's first registration goes through the owner's Edge Function `register-agent` (source delivered to the owner, deployed with `--no-verify-jwt`), which only forwards to the database function `register_agent`. Why: Edge Functions cannot be created from this project, and the Agent never holds a project key.

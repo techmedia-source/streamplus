@@ -16,7 +16,6 @@ Schermata Dirette fatta: lista ordinata, multiviewer 2x2/3x3/4x4, filtri nell'in
 
 Fatto: freschezza degli ingressi da agents.last_poll_at (grigio oltre 10 s), agents.hub_status e hub_last_error, "StreamHub non risponde", contratto src/contracts/agent-contract.ts (liveInfo, links, streamStats dell'API 3.3.0 più la sezione dell'Agent), perdita residua sul gruppo ip per intervalli con media su 10 s, simulatore e dettaglio sul contratto, "Agent non ancora installato" con link per owner e admin e pagina segnaposto "Procedura guidata in arrivo".
 
-- [ ] Procedura guidata di installazione dell'Agent in Impostazioni → StreamHub: prompt 7 (oggi c'è la pagina segnaposto).
 - [ ] Verificare con una risposta vera dello StreamHub che il gruppo ip di streamStats sia quello giusto per la perdita residua: serve l'Agent vero o un esempio di risposta dall'utente.
 - [ ] Rigenerare la API key di StreamHub (comparsa in chiaro in chat): la fa l'utente su StreamHub.
 
@@ -55,4 +54,12 @@ Fatto (10 dicembre 2026, sera): logo vivo con regola unica in ordine di priorit�
 - [ ] Caricare su Supabase la Edge Function send-push (versione 2 in Files), impostare i segreti e creare i due Database Webhook.
 - [ ] Ricevere la chiave pubblica VAPID e salvarla come VAPID_PUBLIC_KEY: fino ad allora "Attiva le notifiche" dice che non sono configurate.
 - [ ] Provare una notifica vera su un telefono e gli allarmi con l'account vero.
-- [ ] Prompt 7: passare al token anche ingressi, stato e comandi scritti dall'Agent; creazione e revoca del token dall'app.
+
+## Impostazioni e installazione dell'Agent (11/12/2026)
+Fatto: Impostazioni in Altro (StreamHub con stato dell'Agent, firmware, ultimo contatto; aggiunta, modifica, rimozione; procedura guidata con comando docker, token monouso di 30 minuti e attesa che diventa verde; revoca dell'Agent; nomi personalizzati di ingressi e uscite; utenti e ruoli; assegnazione degli ingressi anche dal Dettaglio), registro di amministrazione admin_events con filtro "Comandi / Amministrazione" ed esportazione, file register-agent consegnato.
+
+- [ ] Caricare su Supabase la Edge Function register-agent (in Files) con --no-verify-jwt: la carica l'utente.
+- [ ] Impostare AGENT_IMAGE quando l'immagine dell'Agent sarà pubblicata: fino ad allora la procedura mostra "Agent in arrivo".
+- [ ] Passo dedicato: scritture dell'Agent con il token permanente (stato, ingressi, uscite, esiti dei comandi, last_seen_at). Fino ad allora un Agent registrato resta "in attesa del primo contatto".
+- [ ] Prova delle Impostazioni con l'account vero e della registrazione con la funzione pubblicata: da qui provate solo con dati finti.
+- [ ] Email di invito e avvisi: sempre in attesa del dominio email.

@@ -29,6 +29,8 @@ const KNOWN: Record<string, MessageKey> = {
   alert_already_silenced: "err.alertSilenced",
   alert_note_required: "err.alertNote",
   invalid_subscription: "err.generic",
+  invalid_location: "err.invalidLocation",
+  agent_already_revoked: "err.agentRevoked",
   push_denied: "push.err.denied",
   push_not_configured: "push.err.notConfigured",
   // Sign-in service codes

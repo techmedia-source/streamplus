@@ -19,6 +19,9 @@ import {
   type InputRow,
 } from "@/lib/live-data";
 
+import { InputAssignees } from "@/components/impostazioni/input-assignees";
+import { canAssignInputs } from "@/lib/roles";
+
 import { InstallLink, useCanInstallAgent } from "./hub-notices";
 import { InputCommands } from "./input-commands";
 
@@ -132,15 +135,29 @@ export function LiveInputDetail({
       message={input.message}
       state={state}
       commands={
-        <InputCommands
-          input={input}
-          stage={stage}
-          recording={recording}
-          liveInfo={state.liveInfo}
-          role={current?.role}
-          assigned={mine.has(input.id)}
-          now={now}
-        />
+        <>
+          <InputCommands
+            input={input}
+            stage={stage}
+            recording={recording}
+            liveInfo={state.liveInfo}
+            role={current?.role}
+            assigned={mine.has(input.id)}
+            now={now}
+          />
+          {canAssignInputs(current?.role) ? (
+            <section className="grid gap-2 border-t border-line pt-4" data-assignees>
+              <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+                {t("assign.title")}
+              </h3>
+              <InputAssignees
+                orgId={input.org_id}
+                inputId={input.id}
+                inputLabel={inputName(input)}
+              />
+            </section>
+          ) : null}
+        </>
       }
       chart={
         <div className="grid gap-4">

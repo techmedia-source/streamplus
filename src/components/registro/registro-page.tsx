@@ -1,5 +1,5 @@
-import { getRouteApi, Link } from "@tanstack/react-router";
-import { ArrowLeft, Download, FilterX, Lock, RefreshCw, ScrollText } from "lucide-react";
+import { getRouteApi } from "@tanstack/react-router";
+import { Download, FilterX, Lock, RefreshCw, ScrollText } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -42,6 +42,9 @@ import { inputName } from "@/lib/inputs";
 import { commandLogScope, type CommandLogScope } from "@/lib/roles";
 import { DESKTOP_QUERY, useMediaQuery } from "@/lib/use-media-query";
 
+import { AdminLog } from "./admin-log-view";
+import { ADMIN_VIEW, LogBackLink, LogKindSwitch } from "./log-chrome";
+
 const route = getRouteApi("/_authenticated/altro_/registro");
 
 /** A file ready sooner than this is saved by the same tap that asked for it. */
@@ -59,29 +62,17 @@ const phaseLabel = {
   rejected: "cmd.phase.rejected",
 } as const satisfies Record<CommandStatus, string>;
 
-function BackLink() {
-  const { t } = useI18n();
-  return (
-    <Link
-      to="/altro"
-      className="focus-ring inline-flex min-h-11 items-center gap-2 justify-self-start rounded-button text-sm font-semibold text-text-muted"
-    >
-      <ArrowLeft aria-hidden="true" className="size-4" />
-      {t("nav.more")}
-    </Link>
-  );
-}
-
 export function RegistroPage() {
   const { t } = useI18n();
   const { current } = useAccess();
+  const { vista } = route.useSearch();
   if (!current) return <FormError>{t("err.generic")}</FormError>;
   const scope = commandLogScope(current.role);
   // A viewer reads no command: the database returns none to them anyway.
   if (scope === "none") {
     return (
       <div className="mx-auto grid max-w-3xl grid-cols-1 gap-6">
-        <BackLink />
+        <LogBackLink />
         <h1 className="text-xl font-semibold">{t("log.title")}</h1>
         <div className="flex flex-col items-center gap-3 rounded-card border border-line bg-surface px-4 py-12 text-center">
           <Lock aria-hidden="true" className="size-8 text-offline" />
@@ -90,7 +81,11 @@ export function RegistroPage() {
       </div>
     );
   }
-  return <Log orgId={current.orgId} scope={scope} />;
+  return vista === ADMIN_VIEW ? (
+    <AdminLog key={current.orgId} orgId={current.orgId} scope={scope} />
+  ) : (
+    <Log orgId={current.orgId} scope={scope} />
+  );
 }
 
 function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, "none"> }) {
@@ -283,13 +278,14 @@ function Log({ orgId, scope }: { orgId: string; scope: Exclude<CommandLogScope, 
 
   return (
     <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-4">
-      <BackLink />
+      <LogBackLink />
       <div className="grid gap-1">
         <h1 className="text-xl font-semibold">{t("log.title")}</h1>
         <p className="text-sm text-text-muted">
           {t(scope === "own" ? "log.intro.own" : "log.intro.all")} {t("log.intro.readonly")}
         </p>
       </div>
+      <LogKindSwitch kind="comandi" />
 
       <form
         aria-label={t("log.filters")}

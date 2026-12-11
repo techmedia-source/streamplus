@@ -7,6 +7,7 @@ import {
   FlaskConical,
   LogOut,
   ScrollText,
+  Settings,
   ShieldCheck,
   UsersRound,
 } from "lucide-react";
@@ -21,7 +22,7 @@ import { LocaleToggle, ThemeToggle } from "@/components/streamplus";
 import { useI18n } from "@/i18n";
 import { getCatalogAccess } from "@/lib/catalog-access.functions";
 import { errorKey } from "@/lib/errors";
-import { commandLogScope } from "@/lib/roles";
+import { canAssignInputs, canManageSettings, commandLogScope } from "@/lib/roles";
 import { canUseSimulator } from "@/lib/simulator";
 import { useSignOut } from "@/lib/session";
 
@@ -127,6 +128,19 @@ function More() {
           <Link to="/altro/notifiche" className={rowClass}>
             <RowBody icon={BellRing} title={t("push.title")} body={t("more.notifications.body")} />
           </Link>
+          {canAssignInputs(current?.role) ? (
+            <Link to="/altro/impostazioni" className={rowClass}>
+              <RowBody
+                icon={Settings}
+                title={t("settings.title")}
+                body={t(
+                  canManageSettings(current?.role)
+                    ? "more.settings.body"
+                    : "more.settings.body.assign",
+                )}
+              />
+            </Link>
+          ) : null}
           {logScope !== "none" ? (
             <Link to="/altro/registro" className={rowClass}>
               <RowBody

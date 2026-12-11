@@ -1,10 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Hourglass } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { useAccess } from "@/components/account/access-context";
-import { FormError, Panel } from "@/components/account/fields";
+import { AgentInstall } from "@/components/impostazioni/agent-install";
+import { SettingsFrame } from "@/components/impostazioni/settings-frame";
 import { useI18n } from "@/i18n";
-import { useLiveBoard } from "@/lib/live-data";
 import { canInstallAgent } from "@/lib/roles";
 
 export const Route = createFileRoute("/_authenticated/altro_/streamhub/$hubId/installazione")({
@@ -28,42 +27,11 @@ export const Route = createFileRoute("/_authenticated/altro_/streamhub/$hubId/in
 function AgentSetupPage() {
   const { t } = useI18n();
   const { current } = useAccess();
-  return (
-    <div className="mx-auto grid max-w-3xl grid-cols-1 gap-6">
-      <Link
-        to="/dirette"
-        className="focus-ring inline-flex min-h-11 items-center gap-2 justify-self-start rounded-button text-sm font-semibold text-text-muted"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {t("nav.live")}
-      </Link>
-      <h1 className="text-xl font-semibold">{t("setup.title")}</h1>
-      {current && canInstallAgent(current.role) ? (
-        <Placeholder orgId={current.orgId} />
-      ) : (
-        <FormError>{t("setup.notAllowed")}</FormError>
-      )}
-    </div>
-  );
-}
-
-/** Stands in for the guided procedure until it is built. */
-function Placeholder({ orgId }: { orgId: string }) {
-  const { t } = useI18n();
   const { hubId } = Route.useParams();
-  const { board } = useLiveBoard(orgId);
-
-  if (board.isPending) return <p className="text-sm text-text-muted">{t("common.loading")}</p>;
-  const hub = board.data?.hubs.find((item) => item.id === hubId);
-  if (!hub) return <FormError>{t("setup.notFound")}</FormError>;
-
+  const allowed = !!current && canInstallAgent(current.role);
   return (
-    <Panel title={hub.name}>
-      <p className="flex items-start gap-3 text-base font-semibold">
-        <Hourglass aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-info" />
-        {t("setup.soon")}
-      </p>
-      <p className="text-sm text-text-muted">{t("setup.soon.body")}</p>
-    </Panel>
+    <SettingsFrame back="hubs" title={t("setup.title")} allowed={allowed}>
+      {current ? <AgentInstall key={`${current.orgId}-${hubId}`} orgId={current.orgId} hubId={hubId} /> : null}
+    </SettingsFrame>
   );
 }

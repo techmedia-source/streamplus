@@ -443,3 +443,29 @@ export interface AgentEventPayload {
   /** What the rule's duration reads: seconds the condition has lasted. */
   duration_s?: number;
 }
+
+/**
+ * How the Agent gets its token. The install command carries a one-time enrollment token (valid
+ * 30 minutes, stored only as its hash). At first start the Agent exchanges it once:
+ *
+ *   POST {STREAMPLUS_URL}/functions/v1/register-agent
+ *   { "token": "<enrollment token>", "version": "1.0.0" }
+ *
+ * Answer 200 `{ token, agent_id, streamhub_id, org_id }`: `token` is the permanent token (stored
+ * only as its hash, never shown in the app), to be kept on the Agent's volume and sent as `_token`
+ * to `agent_report_event`. Errors: 401 `unauthorized`, 410 `token_used` / `token_expired` /
+ * `token_revoked`, 403 `forbidden` / `organization_suspended`, 429 `rate_limited`.
+ * The StreamHub API key never leaves the machine: it is only an environment variable there.
+ */
+export const REGISTER_AGENT_FUNCTION = "register-agent";
+
+/** Environment variables of the Agent container, as written in the install command. */
+export const AGENT_ENV = {
+  backendUrl: "STREAMPLUS_URL",
+  enrollToken: "STREAMPLUS_ENROLL_TOKEN",
+  hubHost: "STREAMHUB_HOST",
+  hubApiKey: "STREAMHUB_API_KEY",
+} as const;
+
+/** A one-time enrollment token stays valid this long (database rule). */
+export const ENROLLMENT_VALID_MINUTES = 30;
