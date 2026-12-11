@@ -586,6 +586,46 @@ export type Database = {
           },
         ]
       }
+      input_positions: {
+        Row: {
+          input_id: string
+          lat: number
+          lon: number
+          org_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          input_id: string
+          lat: number
+          lon: number
+          org_id: string
+          updated_at?: string
+        }
+        Update: {
+          input_id?: string
+          lat?: number
+          lon?: number
+          org_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "input_positions_input_id_fkey"
+            columns: ["input_id"]
+            isOneToOne: true
+            referencedRelation: "inputs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "input_positions_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inputs: {
         Row: {
           channel_status: number
@@ -596,8 +636,6 @@ export type Database = {
           hardware_id: string | null
           hub_index: number
           id: string
-          lat: number | null
-          lon: number | null
           message: string | null
           mission_id: string | null
           org_id: string
@@ -620,8 +658,6 @@ export type Database = {
           hardware_id?: string | null
           hub_index: number
           id?: string
-          lat?: number | null
-          lon?: number | null
           message?: string | null
           mission_id?: string | null
           org_id: string
@@ -643,8 +679,6 @@ export type Database = {
           hardware_id?: string | null
           hub_index?: number
           id?: string
-          lat?: number | null
-          lon?: number | null
           message?: string | null
           mission_id?: string | null
           org_id?: string
@@ -1173,6 +1207,10 @@ export type Database = {
           _org: string
           _roles: Database["public"]["Enums"]["org_role"][]
         }
+        Returns: boolean
+      }
+      can_see_position: {
+        Args: { _input: string; _org: string }
         Returns: boolean
       }
       cancel_organization_deletion: {

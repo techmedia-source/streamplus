@@ -28,6 +28,8 @@ import {
   LinkChart,
   LocaleToggle,
   MasterStatusBar,
+  MapUnitMarker,
+  UnlocatedUnits,
   OnAirPill,
   ParamSlider,
   QualityLight,
@@ -1012,6 +1014,11 @@ export function CatalogPage() {
           </div>
         </Showcase>
 
+        <Showcase title="MapUnitMarker · UnlocatedUnits" description={t("catalog.map.desc")}>
+          <div className="flex flex-wrap gap-3">{(["onair", "ready", "warn", "offline"] as const).map((tone) => <MapUnitMarker key={tone} name="Piazza Duomo" tone={tone} onSelect={() => {}} />)}<MapUnitMarker name="Inviata Senato" tone="onair" selected onSelect={() => {}} /></div>
+          <UnlocatedUnits units={[{ id: "a", name: "Studio mobile" }, { id: "b", name: "Piazza Duomo", lastAt: "2026-12-11T12:00:00Z" }]} onSelect={() => {}} />
+          <UnlocatedUnits units={[]} onSelect={() => {}} />
+        </Showcase>
         <Showcase title="InputDetail" description={t("catalog.detail.desc")}>
           <div className="grid gap-6">
             <InputDetail

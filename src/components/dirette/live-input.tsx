@@ -21,6 +21,8 @@ import {
 
 import { InputAssignees } from "@/components/impostazioni/input-assignees";
 import { canAssignInputs } from "@/lib/roles";
+import { usePositions } from "@/lib/positions-data";
+import { canPlaceUnit } from "@/lib/map";
 
 import { InstallLink, useCanInstallAgent } from "./hub-notices";
 import { InputCommands } from "./input-commands";
@@ -108,6 +110,9 @@ export function LiveInputDetail({
   const { current, userId } = useAccess();
   const thumbnail = usePreview(input, now);
   const thresholds = useQualityThresholds(input.org_id);
+  const positions = usePositions(input.org_id);
+  const candidate = positions.data?.find((p) => p.input_id === input.id);
+  const position = canPlaceUnit(input, candidate, now) ? candidate : undefined;
   const canInstall = useCanInstallAgent();
   const mine = useMyInputs(input.org_id, userId);
   const state = parseInputState(input.state);
@@ -190,8 +195,8 @@ export function LiveInputDetail({
       firmware={input.firmware}
       uid={input.uid}
       missionId={input.mission_id}
-      lat={input.lat}
-      lon={input.lon}
+      lat={position?.lat}
+      lon={position?.lon}
       updatedAt={link.dataAt}
       now={now}
       staleReason={staleReason(link)}

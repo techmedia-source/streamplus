@@ -6,6 +6,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "maplibre-gl/dist/maplibre-gl.css";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";
 
@@ -233,4 +234,19 @@
     font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* MapLibre's controls keep StreamPlus tokens and never add shadows. Provider attribution stays visible. */
+.streamplus-map .maplibregl-ctrl-attrib {
+  background: var(--surface);
+  color: var(--text-muted);
+  box-shadow: none;
+  font-size: 12px;
+}
+.streamplus-map .maplibregl-ctrl-attrib a { color: var(--text-muted); }
+.streamplus-map .maplibregl-canvas:focus-visible { outline: 2px solid var(--info); }
+.streamplus-map > .maplibregl-map {
+  position: absolute;
+  inset: 0;
+  font-family: var(--font-sans);
 }

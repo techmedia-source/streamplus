@@ -757,11 +757,7 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
                   {input.recorder_status === RECORDER.running ? (
                     <span>{t("sim.recording")}</span>
                   ) : null}
-                  {input.lat !== null && input.lon !== null ? (
-                    <span>
-                      {input.lat.toFixed(5)}, {input.lon.toFixed(5)}
-                    </span>
-                  ) : null}
+
                 </span>
               </li>
             );

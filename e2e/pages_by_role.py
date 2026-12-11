@@ -298,10 +298,27 @@ async def visit_all(
                 "() => window.__backend && window.__backend.seen > 0 && window.__backend.pending === 0", timeout=20_000
             )
             await expect(page.locator("main [aria-busy='true']")).to_have_count(0)
+            if path == "/mappa":
+                if role == "viewer":
+                    await expect(page.get_by_text("Il tuo ruolo non prevede l'accesso", exact=True)).to_be_visible()
+                    await expect(page.get_by_role("region", name="Mappa delle unità", exact=True)).to_have_count(0)
+                else:
+                    await expect(page.get_by_role("button", name="Ricentra", exact=True)).to_be_visible()
+                    await expect(page.get_by_role("button", name="Apri E2E 1 · Offline / dati fermi", exact=True)).to_be_visible()
+                    if role == "operatore":
+                        await expect(page.get_by_role("button", name="Apri E2E 2 · Offline / dati fermi", exact=True)).to_have_count(0)
+                    else:
+                        await expect(page.get_by_role("button", name="Apri E2E 2 · Offline / dati fermi", exact=True)).to_be_visible()
+                        unlocated = page.get_by_role("region", name="Unità senza posizione", exact=True)
+                        for name in ("E2E 3", "E2E 4", "E2E 5"):
+                            await expect(unlocated.get_by_role("button").filter(has_text=name)).to_be_visible()
+                        for name in ("E2E 3", "E2E 4", "E2E 5"):
+                            await expect(page.get_by_role("button", name=f"Apri {name} · Offline / dati fermi", exact=True)).to_have_count(0)
             if not re.search(re.escape(address.split("?")[0]) + r"($|\?)", page.url):
                 result, why = "moved", page.url[len(app_url) :]
         except Exception as error:  # noqa: BLE001 - every failure is a line of the report
             result, why = "broken", str(error).split("\n")[0][:200]
+            print(await page.locator("body").aria_snapshot())
         await asyncio.gather(*waiting, return_exceptions=True)
         issues = [dict(item) for item in found]
         if any(item["kind"] == "refused" for item in issues):
@@ -356,6 +373,7 @@ class Fixture:
         self.emails: dict[str, str] = {}
         self.passwords: dict[str, str] = {}  # in memory only, never printed or written
         self.sessions: dict[str, dict[str, Any]] = {}
+        self.inputs: list[str] = []
 
 
 class Preparation:
@@ -407,6 +425,7 @@ class Preparation:
                 "recorder_status": 1,
                 "quality": "good",
                 "state": {},
+                **({"lat": 41.9 + index * 0.01, "lon": 12.5 + index * 0.01} if index != 3 else {}),
             }
 
         synced = publishable.call(
@@ -415,7 +434,7 @@ class Preparation:
             body={
                 "poll_ok": True,
                 "full": True,
-                "inputs": [ingresso("e2e-1", 1, True), ingresso("e2e-2", 2, False), ingresso("e2e-3", 3, False)],
+                "inputs": [ingresso("e2e-1", 1, True), ingresso("e2e-2", 2, False), ingresso("e2e-3", 3, False), ingresso("e2e-4", 4, False), ingresso("e2e-5", 5, False)],
                 "outputs": [
                     {"kind": "sdi", "hub_key": "1", "name": "SDI 1", "status": 2, "input_uid": "e2e-1", "lockstate": False},
                     {"kind": "ip", "hub_key": "e2e", "name": "IP 1", "status": 1, "input_uid": None, "mode": "RTMP"},
@@ -426,7 +445,17 @@ class Preparation:
         if not isinstance(synced, dict) or synced.get("error") or not synced.get("inputs"):
             raise RuntimeError(f"agent_sync_state: {json.dumps(synced)[:200]}")
         by_uid = {row["uid"]: row["id"] for row in synced["inputs"]}
-        return [by_uid["e2e-1"], by_uid["e2e-2"], by_uid["e2e-3"]]
+        # A disconnected unit keeps its last position, but is never a marker.
+        disconnected = publishable.call("POST", "/rest/v1/rpc/agent_sync_state", body={
+            "poll_ok": True, "full": False, "inputs": [{"uid": "e2e-4", "hub_index": 4, "connection_status": 0}], "outputs": []
+        }, extra=as_agent)
+        if disconnected.get("error"):
+            raise RuntimeError(f"disconnect fixture: {disconnected['error']}")
+        # Setup only: age one position beyond the ten-minute rule.
+        import datetime
+        old = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=11)).isoformat()
+        self.api.call("PATCH", f"/rest/v1/input_positions?input_id=eq.{by_uid['e2e-5']}", body={"updated_at": old})
+        return [by_uid[f"e2e-{i}"] for i in range(1, 6)]
 
     # -- cleanup ---------------------------------------------------------------------------
 
@@ -537,6 +566,7 @@ def prepare(fixture: Fixture, setup: Preparation, backend: Backend) -> dict[str,
         backend.call("POST", "/rest/v1/rpc/accept_invitation", enter(role)["access_token"], {"_token": invitation["token"]})
 
     inputs = setup.simulated_hub(backend, fixture.org)
+    fixture.inputs = inputs
     # The operatore sees only the ingressi assigned to them.
     backend.call(
         "POST",
@@ -549,6 +579,12 @@ def prepare(fixture: Fixture, setup: Preparation, backend: Backend) -> dict[str,
     for role in ROLES:
         token = fixture.sessions[role]["access_token"]
         facts[role] = backend.facts(token)
+        rows = backend.call("GET", f"/rest/v1/input_positions?select=input_id,lat,lon&org_id=eq.{fixture.org}", token)
+        expected = set(inputs[:2] + [inputs[3]]) if role in ("owner", "admin", "regia") else {inputs[0]} if role == "operatore" else set()
+        if {row["input_id"] for row in rows} != expected:
+            raise RuntimeError(f"Mappa {role}: posizione non filtrata come previsto")
+        print(f"Mappa {role}: lettura reale delle posizioni corretta ({len(rows)} righe); nessuna posizione vecchia.")
+        facts[role]["map_inputs"] = inputs
         if facts[role]["roles"] != [role]:
             raise RuntimeError(f"{role}: the account has roles {facts[role]['roles']}")
         # Control: a read nobody may make. If it is not refused, this is not a real person's

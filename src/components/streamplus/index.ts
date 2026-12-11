@@ -44,3 +44,5 @@ export {
 } from "./alert-note-sheet";
 export { CommandSnippet, type CommandSnippetProps } from "./command-snippet";
 export { AdminLogList, type AdminLogEntry, type AdminLogListProps } from "./admin-log-list";
+
+export { MapUnitMarker, UnlocatedUnits, type UnlocatedUnit } from "./map-unit";

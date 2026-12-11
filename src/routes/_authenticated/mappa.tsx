@@ -1,23 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Map as MapIcon } from "lucide-react";
 
-import { SectionPlaceholder } from "@/components/shell/section-placeholder";
+
+import { MappaPage } from "@/components/mappa/mappa-page";
 
 export const Route = createFileRoute("/_authenticated/mappa")({
+  validateSearch: (s: Record<string, unknown>): { sel?: string } => typeof s["sel"] === "string" && s["sel"] ? { sel: s["sel"] } : {},
   head: () => ({
     meta: [
       { title: "Mappa · StreamPlus" },
-      { name: "description", content: "Mappa: sezione di StreamPlus in preparazione." },
+      { name: "description", content: "Ultima posizione e stato delle unità sul campo, aggiornati in tempo reale." },
       { property: "og:title", content: "Mappa · StreamPlus" },
-      { property: "og:description", content: "Mappa: sezione di StreamPlus in preparazione." },
+      { property: "og:description", content: "Ultima posizione e stato delle unità sul campo, aggiornati in tempo reale." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),
-  component: Section,
+  component: MappaPage,
 });
-
-function Section() {
-  return <SectionPlaceholder title="nav.map" icon={MapIcon} />;
-}

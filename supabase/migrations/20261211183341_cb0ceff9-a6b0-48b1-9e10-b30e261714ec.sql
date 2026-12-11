@@ -1,0 +1,1 @@
+alter function public.can_see_position(uuid, uuid) security invoker;

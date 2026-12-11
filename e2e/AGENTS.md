@@ -9,3 +9,4 @@
 - The pages are only opened: no command, no setting change. Why: it runs on the owner's real project.
 - Every route file under `src/routes/_authenticated` has an entry in `PAGES`; the script stops when one is missing. Why: a new page is covered from its first day.
 - Failing pages are listed to the owner before any fix. Why: owner's rule.
+- Map fixtures use five inputs (located, unassigned located, no GPS, disconnected, older than ten minutes); the real-session position reads assert role filtering, and browser checks assert markers and unlocated list. Aging a fixture position is preparation only, with the service key, and leaves no business data. Why: the map cannot pass by merely returning an empty list.
