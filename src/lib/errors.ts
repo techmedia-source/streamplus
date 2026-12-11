@@ -31,6 +31,8 @@ const KNOWN: Record<string, MessageKey> = {
   invalid_subscription: "err.generic",
   invalid_location: "err.invalidLocation",
   agent_already_revoked: "err.agentRevoked",
+  streamhub_read_only: "err.hubReadOnly",
+  firmware_unknown: "err.firmwareUnknown",
   push_denied: "push.err.denied",
   push_not_configured: "push.err.notConfigured",
   // Sign-in service codes

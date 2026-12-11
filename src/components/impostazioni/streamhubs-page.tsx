@@ -8,6 +8,7 @@ import {
   Hourglass,
   Pencil,
   Plus,
+  ShieldCheck,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   HUB_LOCATION_MAX,
   HUB_NAME_MAX,
+  hubReadOnly,
   hubSettingsState,
   isHubNameValid,
   rememberEnrollment,
@@ -60,7 +62,19 @@ const stateView: Record<HubSettingsState, { icon: LucideIcon; tone: string; labe
 const smallButton =
   "focus-ring inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-button border px-3 text-sm font-semibold";
 
-type Pending = { kind: "revoke"; hub: SettingsHub; agent: SettingsAgent } | { kind: "remove"; hub: SettingsHub };
+type Pending =
+  | { kind: "revoke"; hub: SettingsHub; agent: SettingsAgent }
+  | { kind: "remove"; hub: SettingsHub }
+  | { kind: "approve"; hub: SettingsHub };
+
+const pendingView = {
+  revoke: { title: "hubs.revoke.title", body: "hubs.revoke.body", confirm: "hubs.revoke", done: "hubs.revoked", icon: Ban },
+  remove: { title: "hubs.remove.title", body: "hubs.remove.body", confirm: "hubs.remove", done: "hubs.removed", icon: Trash2 },
+  approve: { title: "hubs.approve.title", body: "hubs.approve.body", confirm: "hubs.approve", done: "hubs.approved", icon: ShieldCheck },
+} as const satisfies Record<
+  Pending["kind"],
+  { title: MessageKey; body: MessageKey; confirm: MessageKey; done: MessageKey; icon: LucideIcon }
+>;
 
 export function StreamhubsPage() {
   const { t } = useI18n();
@@ -118,12 +132,14 @@ function Hubs({ orgId }: { orgId: string }) {
       const { error } =
         action.kind === "revoke"
           ? await supabase.rpc("revoke_agent", { _agent: action.agent.id })
-          : await supabase.rpc("remove_streamhub", { _hub: action.hub.id });
+          : action.kind === "approve"
+            ? await supabase.rpc("approve_streamhub_firmware", { _hub: action.hub.id })
+            : await supabase.rpc("remove_streamhub", { _hub: action.hub.id });
       if (error) throw error;
     },
     onSuccess: (_data, action) => {
       setPending(undefined);
-      toast.success(t(action.kind === "revoke" ? "hubs.revoked" : "hubs.removed"));
+      toast.success(t(pendingView[action.kind].done));
     },
     onError: (error) => toast.error(t(errorKey(error))),
     onSettled: () => void refresh(),
@@ -197,6 +213,33 @@ function Hubs({ orgId }: { orgId: string }) {
                     <dd className="tabular-nums">{dateTime(agent?.last_seen_at ?? null)}</dd>
                   </div>
                 </dl>
+
+                {agent && agent.revoked_at === null && hubReadOnly(hub) ? (
+                  <div
+                    role="status"
+                    data-read-only={hub.id}
+                    className="grid grid-cols-1 gap-3 rounded-button border border-warn p-3"
+                  >
+                    <p className="flex items-start gap-2 text-sm font-semibold">
+                      <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warn" />
+                      <span>
+                        {hub.firmware_version === null
+                          ? t("hubs.readOnly.unknown")
+                          : t("hubs.readOnly", { version: hub.firmware_version })}
+                      </span>
+                    </p>
+                    {hub.firmware_version === null ? null : (
+                      <button
+                        type="button"
+                        onClick={() => setPending({ kind: "approve", hub })}
+                        className={`${smallButton} justify-self-start border-line-strong`}
+                      >
+                        <ShieldCheck aria-hidden="true" className="size-4" />
+                        {t("hubs.approve")}
+                      </button>
+                    )}
+                  </div>
+                ) : null}
 
                 {editing === hub.id ? (
                   <EditHub hub={hub} onDone={() => setEditing(undefined)} refresh={refresh} />
@@ -277,13 +320,14 @@ function Hubs({ orgId }: { orgId: string }) {
         onOpenChange={(open) => {
           if (!open) setPending(undefined);
         }}
-        title={t(pending?.kind === "revoke" ? "hubs.revoke.title" : "hubs.remove.title", {
+        title={t(pendingView[pending?.kind ?? "remove"].title, {
           name: pending?.hub.name ?? "",
+          version: pending?.hub.firmware_version ?? "",
         })}
-        description={t(pending?.kind === "revoke" ? "hubs.revoke.body" : "hubs.remove.body")}
-        confirmLabel={t(pending?.kind === "revoke" ? "hubs.revoke" : "hubs.remove")}
-        tone="error"
-        icon={pending?.kind === "revoke" ? Ban : Trash2}
+        description={t(pendingView[pending?.kind ?? "remove"].body)}
+        confirmLabel={t(pendingView[pending?.kind ?? "remove"].confirm)}
+        tone={pending?.kind === "approve" ? "info" : "error"}
+        icon={pendingView[pending?.kind ?? "remove"].icon}
         pending={act.isPending}
         onConfirm={() => {
           if (pending) act.mutate(pending);

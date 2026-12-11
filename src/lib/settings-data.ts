@@ -11,6 +11,8 @@ export interface SettingsHub {
   name: string;
   location: string | null;
   firmware_version: string | null;
+  /** The firmware version an owner or admin approved; commands flow only when it matches. */
+  firmware_approved: string | null;
   api_version: string | null;
   is_simulated: boolean;
 }
@@ -38,7 +40,7 @@ export function useSettingsHubs(orgId: string) {
       const [hubs, agents] = await Promise.all([
         supabase
           .from("streamhubs")
-          .select("id, name, location, firmware_version, api_version, is_simulated")
+          .select("id, name, location, firmware_version, firmware_approved, api_version, is_simulated")
           .eq("org_id", orgId)
           .order("name"),
         supabase

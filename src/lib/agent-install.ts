@@ -154,3 +154,17 @@ export function recallEnrollment(hubId: string, now: number): Enrollment | null 
 export function forgetEnrollment(hubId: string) {
   enrollments.delete(hubId);
 }
+
+/**
+ * A real StreamHub takes no command until the firmware it reports has been approved by an owner
+ * or admin (`approve_streamhub_firmware`); a new firmware asks again. Mirrors the database rule
+ * (`private.hub_read_only`) only to show the notice: the database refuses and withholds commands.
+ */
+export function hubReadOnly(hub: {
+  is_simulated: boolean;
+  firmware_version: string | null;
+  firmware_approved: string | null;
+}): boolean {
+  if (hub.is_simulated) return false;
+  return hub.firmware_version === null || hub.firmware_approved !== hub.firmware_version;
+}

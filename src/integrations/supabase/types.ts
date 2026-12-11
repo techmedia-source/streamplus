@@ -223,6 +223,7 @@ export type Database = {
           streamhub_id: string
           token_hash: string
           version: string | null
+          wake_topic: string
         }
         ComputedFields: never
         Insert: {
@@ -238,6 +239,7 @@ export type Database = {
           streamhub_id: string
           token_hash: string
           version?: string | null
+          wake_topic?: string
         }
         Update: {
           hub_last_error?: string | null
@@ -252,6 +254,7 @@ export type Database = {
           streamhub_id?: string
           token_hash?: string
           version?: string | null
+          wake_topic?: string
         }
         Relationships: [
           {
@@ -598,7 +601,7 @@ export type Database = {
           recorder_status: number
           state: NonNullable<Json>
           streamhub_id: string
-          uid: string | null
+          uid: string
           updated_at: string
         }
         ComputedFields: never
@@ -622,7 +625,7 @@ export type Database = {
           recorder_status?: number
           state?: NonNullable<Json>
           streamhub_id: string
-          uid?: string | null
+          uid: string
           updated_at?: string
         }
         Update: {
@@ -645,7 +648,7 @@ export type Database = {
           recorder_status?: number
           state?: NonNullable<Json>
           streamhub_id?: string
-          uid?: string | null
+          uid?: string
           updated_at?: string
         }
         Relationships: [
@@ -1024,6 +1027,7 @@ export type Database = {
         Row: {
           api_version: string | null
           capabilities: NonNullable<Json>
+          firmware_approved: string | null
           firmware_version: string | null
           id: string
           is_simulated: boolean
@@ -1036,6 +1040,7 @@ export type Database = {
         Insert: {
           api_version?: string | null
           capabilities?: NonNullable<Json>
+          firmware_approved?: string | null
           firmware_version?: string | null
           id?: string
           is_simulated?: boolean
@@ -1047,6 +1052,7 @@ export type Database = {
         Update: {
           api_version?: string | null
           capabilities?: NonNullable<Json>
+          firmware_approved?: string | null
           firmware_version?: string | null
           id?: string
           is_simulated?: boolean
@@ -1110,15 +1116,29 @@ export type Database = {
         Args: { _location: string; _name: string; _org: string }
         Returns: Json
       }
+      agent_authorize_preview: {
+        Args: { _input_id: string; _mode: string }
+        Returns: Json
+      }
+      agent_commit_preview: {
+        Args: { _frame?: Json; _input_id: string; _mode: string }
+        Returns: Json
+      }
+      agent_complete_command: { Args: { "": Json }; Returns: Json }
+      agent_fetch_commands: { Args: { ""?: Json }; Returns: Json }
+      agent_heartbeat: { Args: { "": Json }; Returns: Json }
       agent_report_event: {
         Args: {
-          _event: string
+          _event?: string
           _input?: string
           _payload?: Json
-          _token: string
+          _token?: string
         }
         Returns: Json
       }
+      agent_report_links: { Args: { "": Json }; Returns: Json }
+      agent_sync_state: { Args: { "": Json }; Returns: Json }
+      approve_streamhub_firmware: { Args: { _hub: string }; Returns: undefined }
       audit_person: { Args: { _user: string }; Returns: Json }
       can_assign_role: {
         Args: {
@@ -1342,56 +1362,15 @@ export type Database = {
         Returns: string
       }
       seed_alert_rules: { Args: { _org: string }; Returns: undefined }
-      sim_apply_tick: {
-        Args: {
-          _hub: string
-          _inputs: Json
-          _retention_seconds: number
-          _samples: Json
-        }
-        Returns: number
-      }
       sim_assert_hub: { Args: { _hub: string }; Returns: string }
-      sim_complete_command: {
-        Args: { _command: string; _effect: Json; _hub: string }
-        Returns: boolean
-      }
       sim_create_hub: {
-        Args: { _inputs: Json; _org: string; _outputs: Json }
+        Args: { _org: string; _token_hash: string }
         Returns: string
-      }
-      sim_fail_command: {
-        Args: { _command: string; _error: string; _hub: string }
-        Returns: boolean
-      }
-      sim_late_result: {
-        Args: { _command: string; _hub: string }
-        Returns: boolean
       }
       sim_remove_hub: { Args: { _hub: string }; Returns: boolean }
       sim_report_event: {
         Args: { _event: string; _hub: string; _input: string; _payload: Json }
         Returns: Json
-      }
-      sim_report_hub: {
-        Args: {
-          _error: string
-          _hub: string
-          _status: Database["public"]["Enums"]["hub_status"]
-        }
-        Returns: undefined
-      }
-      sim_send_preview: {
-        Args: { _hub: string; _input: string; _payload: Json }
-        Returns: boolean
-      }
-      sim_start_command: {
-        Args: { _command: string; _hub: string }
-        Returns: boolean
-      }
-      sim_touch_previews: {
-        Args: { _hub: string; _inputs: string[] }
-        Returns: number
       }
       streamhub_enrollment: { Args: { _hub: string }; Returns: string }
       update_streamhub: {

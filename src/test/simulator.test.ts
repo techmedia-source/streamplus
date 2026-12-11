@@ -157,8 +157,10 @@ describe("Fake StreamHub", () => {
     const { input: next, readings } = stepInput(live, () => 0.9, undefined, 10_000);
     expect(Object.keys(next.state).sort()).toEqual(["agent", "links", "liveInfo", "streamStats"]);
     expect(Object.keys(next.state.agent).sort()).toEqual([
+      "links_active",
       "links_at_start",
       "quality",
+      "quality_reason",
       "residual_loss_pct",
     ]);
     expect(next.state.agent.quality).toBe(next.quality);

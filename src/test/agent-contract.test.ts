@@ -118,7 +118,13 @@ describe("inputs.state", () => {
     expect(state.links).toHaveLength(1);
     expect(state.links[0]).toMatchObject({ name: "5G-1", rx_bitrate: 2500, rtt: 40, tx_bitrate: 0 });
     expect(Object.keys(state.streamStats ?? {})).toEqual(["ip"]);
-    expect(state.agent).toEqual({ links_at_start: 3, residual_loss_pct: 0.4, quality: "warn" });
+    expect(state.agent).toEqual({
+      links_at_start: 3,
+      residual_loss_pct: 0.4,
+      quality: "warn",
+      links_active: null,
+      quality_reason: null,
+    });
     expect(Object.keys(state).sort()).toEqual(["agent", "links", "liveInfo", "streamStats"]);
   });
 

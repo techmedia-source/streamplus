@@ -46,7 +46,7 @@ import {
   type MatrixRow,
   type StreamStatus,
 } from "@/components/streamplus";
-import { EMPTY_INPUT_STATE, type InputState } from "@/contracts/agent-contract";
+import { EMPTY_INPUT_STATE, type InputStateJson } from "@/contracts/agent-contract";
 import { useI18n } from "@/i18n";
 import { AGENT_IMAGE_PROVISIONAL, dockerRunCommand, envFileContents } from "@/lib/agent-install";
 import { brandLabelKey } from "@/lib/brand";
@@ -551,7 +551,7 @@ const demoLink = (name: string, rx: number, rtt: number, loss: number) => ({
 });
 
 /** Fake `inputs.state`, in the shape of the Agent contract. */
-const demoState: InputState = {
+const demoState: InputStateJson = {
   liveInfo: {
     resolution: "HDTV_1080I",
     videoFrequency: "FR_50_HZ",
@@ -573,7 +573,13 @@ const demoState: InputState = {
     demoLink("Wi-Fi", 0, 0, 0),
   ],
   streamStats: null,
-  agent: { links_at_start: 4, residual_loss_pct: 0.12, quality: "warn" },
+  agent: {
+    links_at_start: 4,
+    residual_loss_pct: 0.12,
+    quality: "warn",
+    links_active: 3,
+    quality_reason: "links_lost",
+  },
 };
 
 function demoSeries(base: number) {

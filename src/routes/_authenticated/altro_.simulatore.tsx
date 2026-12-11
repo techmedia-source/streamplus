@@ -25,6 +25,7 @@ import {
   COMMAND,
   parseInputState,
   totalRxBitrate,
+  type Command,
 } from "@/contracts/agent-contract";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -40,6 +41,7 @@ import {
   CONNECTION,
   RECORDER,
   SIM_ALERTS,
+  SIM_BEAT_MS,
   SIM_COMMAND_DELAY_MS,
   SIM_FRAME_MS,
   SIM_PREVIEW_MS,
@@ -304,6 +306,10 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
   const [noResponse, setNoResponse] = useState(false);
   // Commands left without a result, reported late when the fault is restored.
   const stalled = useRef(new Set<string>());
+  // Commands the fake Agent took in charge (`agent_fetch_commands`), until it reports their outcome.
+  const taken = useRef(new Map<string, Command>());
+  // The heartbeat and the link samples go out every 5 seconds, and at once when a hub fault changes.
+  const lastBeat = useRef<{ at: number; fault: HubFault | null }>({ at: 0, fault: null });
   const [inputFaults, setInputFaults] = useState<Record<string, InputFaults>>({});
   const [faultInput, setFaultInput] = useState<string>("");
 
@@ -353,7 +359,7 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
   });
 
   // The loop lives only while this page is open: one refresh every 2 seconds, computed here and
-  // stored by the server, which accepts it only for a simulated StreamHub.
+  // sent by the server through the Agent interface, with the fake Agent's own token.
   useEffect(() => {
     let active = true;
     const run = () =>
@@ -361,9 +367,13 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
         const faults = latest.current;
         // A silent Agent writes nothing at all.
         if (faults.mute) return;
+        const startedAt = Date.now();
+        const beat =
+          startedAt - lastBeat.current.at >= SIM_BEAT_MS ||
+          lastBeat.current.fault !== faults.hubFault;
         try {
           if (faults.hubFault) {
-            await tick({ data: { orgId, fault: faults.hubFault } });
+            if (beat) await tick({ data: { orgId, fault: faults.hubFault } });
           } else {
             const { data, error } = await supabase
               .from("inputs")
@@ -381,10 +391,13 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
               memory.current,
               { now: Date.now(), thresholds: faults.thresholds, faults: perInput },
             );
-            await tick({ data: { orgId, updates: plan.updates, samples: plan.samples } });
+            await tick({
+              data: { orgId, beat, updates: plan.updates, samples: beat ? plan.samples : [] },
+            });
             memory.current = plan.memory;
             reconnect.current.clear();
           }
+          if (beat) lastBeat.current = { at: startedAt, fault: faults.hubFault };
           if (!active) return;
           setLastTick(Date.now());
           setTickError(false);
@@ -423,20 +436,24 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
           // The Agent takes the command in charge at once: it reads "in esecuzione".
           void enqueue(async () => {
             if (simCommandPlan(latest.current) === "ignore") return;
-            await startCommand({ data: { orgId, commandId } });
+            const { commands: fetched } = await startCommand({ data: { orgId } });
+            for (const command of fetched) taken.current.set(command.id, command);
           }).catch(() => undefined);
           const timer = window.setTimeout(() => {
             timers.delete(timer);
             void enqueue(async () => {
               const faults = latest.current;
               const plan = simCommandPlan(faults);
-              if (plan === "ignore") return;
+              const command = taken.current.get(commandId);
+              // Never taken: the Agent was silent, or the database did not hand it over.
+              if (plan === "ignore" || !command) return;
               if (plan === "stall") {
                 stalled.current.add(commandId);
                 return;
               }
+              taken.current.delete(commandId);
               await complete({
-                data: { orgId, commandId, ...(faults.hubFault ? { fault: faults.hubFault } : {}) },
+                data: { orgId, command, ...(faults.hubFault ? { fault: faults.hubFault } : {}) },
               });
               await queryClient.invalidateQueries({ queryKey: stateKey(hubId) });
             }).catch(() => undefined);
@@ -466,8 +483,11 @@ function RunningHub({ orgId, hubId, hubName }: { orgId: string; hubId: string; h
     const pending = [...stalled.current];
     stalled.current.clear();
     for (const commandId of pending) {
+      const command = taken.current.get(commandId);
+      taken.current.delete(commandId);
+      if (!command) continue;
       void enqueue(async () => {
-        await lateCommand({ data: { orgId, commandId } });
+        await lateCommand({ data: { orgId, command } });
         await queryClient.invalidateQueries({ queryKey: commandsKey(hubId) });
       }).catch(() => undefined);
     }

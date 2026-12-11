@@ -1,4 +1,4 @@
-import type { LinkStatistic, QualityClass } from "@/contracts/agent-contract";
+import type { LinkStatistic, QualityClass, QualityReason } from "@/contracts/agent-contract";
 
 /** Grade of a contribution, as stored in `inputs.quality`. */
 export type Quality = QualityClass;
@@ -51,6 +51,21 @@ export function inputQuality(
   if (loss >= thresholds.residual_loss_warn_pct) return "warn";
   if (started !== null && activeLinks < started) return "warn";
   return "good";
+}
+
+/** Why `inputQuality` is not "good", in the same order as its checks; null when it is. */
+export function qualityReason(
+  health: StreamHealth,
+  thresholds: QualityThresholds = DEFAULT_QUALITY_THRESHOLDS,
+): QualityReason | null {
+  const { residualLossPct: loss, activeLinks, linksAtStart } = health;
+  const started = linksAtStart !== null && linksAtStart > 0 ? linksAtStart : null;
+  if (activeLinks <= 0) return "no_links";
+  if (loss >= thresholds.residual_loss_bad_pct) return "residual_loss";
+  if (started !== null && activeLinks < started * MIN_LINK_SHARE) return "links_lost";
+  if (loss >= thresholds.residual_loss_warn_pct) return "residual_loss";
+  if (started !== null && activeLinks < started) return "links_lost";
+  return null;
 }
 
 export interface LinkHealth {

@@ -4,26 +4,28 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-import { parseInputState } from "@/contracts/agent-contract";
+import { parseInputState, type Command } from "@/contracts/agent-contract";
 
 import { SIM_INPUT_COUNT } from "./simulator";
 import {
   applySimulatedTick,
-  deliverLateResult,
-  raiseSimulatedAlert,
-  startSimulatedCommand,
   assertSimulatorAllowed,
+  finishSimulatedCommand,
+  raiseSimulatedAlert,
   removeSimulatedHub,
   reportSimulatedHubFault,
   sendSimulatedFrames,
-  settleSimulatedCommand,
   startSimulatedHub,
   storeSimulatedPreviews,
+  takeSimulatedCommands,
 } from "./simulator.server";
 
 const org = (data: unknown) => z.object({ orgId: z.uuid() }).parse(data);
 
-/** Creates the fake StreamHub of the organization (8 inputs; 4 SDI, 2 NDI and 2 IP outputs) when it has none. */
+/**
+ * Creates the fake StreamHub of the organization (8 inputs; 4 SDI, 2 NDI and 2 IP outputs) when it
+ * has none, and gives its fake Agent the token the server derives for it.
+ */
 export const startSimulator = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(org)
@@ -33,9 +35,12 @@ export const startSimulator = createServerFn({ method: "POST" })
   });
 
 const hubFault = z.enum(["unreachable", "auth_error"]);
-const status = z.number().int().min(0).max(9);
+const status = z.number().int().min(0).max(4);
 const update = z.object({
   id: z.uuid(),
+  // The database finds the input by uid; the index is only data.
+  uid: z.string().min(1).max(200),
+  hub_index: z.number().int().min(0).max(1000),
   channel_status: status,
   connection_status: status,
   recorder_status: status,
@@ -66,6 +71,8 @@ export const tickSimulator = createServerFn({ method: "POST" })
       .object({
         orgId: z.uuid(),
         fault: hubFault.optional(),
+        // Time for the heartbeat and the link samples.
+        beat: z.boolean().default(false),
         updates: z.array(update).max(SIM_INPUT_COUNT * 2).default([]),
         samples: z.array(sample).max(SIM_INPUT_COUNT * 16).default([]),
       })
@@ -75,6 +82,7 @@ export const tickSimulator = createServerFn({ method: "POST" })
     await assertSimulatorAllowed(context.supabase, data.orgId, getRequest());
     if (data.fault) return reportSimulatedHubFault(data.orgId, data.fault);
     return applySimulatedTick(data.orgId, {
+      beat: data.beat,
       updates: data.updates.map(({ state, lat, lon, ...rest }) => ({
         ...rest,
         ...(state === undefined ? {} : { state: parseInputState(state) }),
@@ -85,38 +93,56 @@ export const tickSimulator = createServerFn({ method: "POST" })
     });
   });
 
-/** Settles one queued command of the fake StreamHub, 800 ms after it was sent: done, or failed. */
+const command = z.object({
+  id: z.uuid(),
+  type: z.string().min(1).max(80),
+  params: z.record(z.string(), z.unknown()),
+  input: z.object({ id: z.uuid(), uid: z.string().min(1).max(200), hub_index: z.number().int() }).nullable(),
+  output: z
+    .object({
+      kind: z.enum(["sdi", "ndi", "ip"]),
+      hub_key: z.string().min(1).max(200),
+      name: z.string().max(200).nullable(),
+    })
+    .optional(),
+  expires_at: z.string().max(40),
+});
+const toCommand = ({ output, params, ...rest }: z.infer<typeof command>): Command => ({
+  ...rest,
+  // It arrived as JSON, so it is JSON.
+  params: params as Command["params"],
+  ...(output ? { output } : {}),
+});
+
+/** The fake Agent asks for its queued commands (`agent_fetch_commands`): they read "in esecuzione". */
+export const startSimulatorCommand = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(org)
+  .handler(async ({ data, context }) => {
+    await assertSimulatorAllowed(context.supabase, data.orgId, getRequest());
+    return { commands: await takeSimulatedCommands(data.orgId) };
+  });
+
+/** Ends one command the fake Agent took: done with its effect, or failed while StreamHub fails. */
 export const completeSimulatorCommand = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) =>
-    z.object({ orgId: z.uuid(), commandId: z.uuid(), fault: hubFault.optional() }).parse(data),
+    z.object({ orgId: z.uuid(), command, fault: hubFault.optional() }).parse(data),
   )
   .handler(async ({ data, context }) => {
     await assertSimulatorAllowed(context.supabase, data.orgId, getRequest());
     return {
-      settled: await settleSimulatedCommand(data.orgId, data.commandId, data.fault ?? null),
+      outcome: await finishSimulatedCommand(data.orgId, toCommand(data.command), data.fault ?? null),
     };
-  });
-
-const commandRef = (data: unknown) =>
-  z.object({ orgId: z.uuid(), commandId: z.uuid() }).parse(data);
-
-/** The fake Agent takes a command in charge: it reads "in esecuzione" until it ends. */
-export const startSimulatorCommand = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator(commandRef)
-  .handler(async ({ data, context }) => {
-    await assertSimulatorAllowed(context.supabase, data.orgId, getRequest());
-    return { started: await startSimulatedCommand(data.orgId, data.commandId) };
   });
 
 /** The fake Agent reports, late, a command it had left without a result. */
 export const lateSimulatorCommand = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(commandRef)
+  .inputValidator((data) => z.object({ orgId: z.uuid(), command }).parse(data))
   .handler(async ({ data, context }) => {
     await assertSimulatorAllowed(context.supabase, data.orgId, getRequest());
-    return { outcome: await deliverLateResult(data.orgId, data.commandId) };
+    return { outcome: await finishSimulatedCommand(data.orgId, toCommand(data.command), null) };
   });
 
 /** The fake Agent reports an alert event of the simulated StreamHub, or its end. */

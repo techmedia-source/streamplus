@@ -8,7 +8,7 @@ import {
   totalRxBitrate,
   videoFormatLabel,
   type AudioLevel,
-  type InputState,
+  type InputStateJson,
 } from "@/contracts/agent-contract";
 import { formatBitrate } from "@/lib/format";
 import { isStale } from "@/lib/freshness";
@@ -40,7 +40,7 @@ export interface InputDetailProps {
   chart?: ReactNode;
   message?: string | null | undefined;
   /** `inputs.state`, in the shape of the Agent contract. */
-  state: InputState;
+  state: InputStateJson;
   thresholds: QualityThresholds;
   product?: string | null | undefined;
   firmware?: string | null | undefined;

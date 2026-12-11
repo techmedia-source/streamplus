@@ -60,6 +60,15 @@ Fatto: Impostazioni in Altro (StreamHub con stato dell'Agent, firmware, ultimo c
 
 - [ ] Caricare su Supabase la Edge Function register-agent (in Files) con --no-verify-jwt: la carica l'utente.
 - [ ] Impostare AGENT_IMAGE quando l'immagine dell'Agent sarà pubblicata: fino ad allora la procedura mostra "Agent in arrivo".
-- [ ] Passo dedicato: scritture dell'Agent con il token permanente (stato, ingressi, uscite, esiti dei comandi, last_seen_at). Fino ad allora un Agent registrato resta "in attesa del primo contatto".
 - [ ] Prova delle Impostazioni con l'account vero e della registrazione con la funzione pubblicata: da qui provate solo con dati finti.
 - [ ] Email di invito e avvisi: sempre in attesa del dominio email.
+
+## Interfaccia dell'Agent v1 (11/12/2026)
+Documento "StreamPlus — Interfaccia dell'Agent v1": nomi, parametri e codici di errore non si cambiano.
+
+Fatto: funzioni del database (private.agent_from_token, agent_heartbeat, agent_sync_state, agent_report_links, agent_fetch_commands, agent_complete_command, agent_report_event con token nell'intestazione, agent_authorize_preview, agent_commit_preview), avviso Realtime sul canale agents.wake_topic, ingressi riconosciuti da uid, StreamHub in sola lettura fino all'approvazione del firmware (pulsante nelle Impostazioni), tipi nel contratto, simulatore sulle funzioni dell'Agent con token suo, file agent-preview consegnato, 20 test di accettazione superati sul progetto reale (agent-preview provata in locale contro il database reale).
+
+- [ ] Pubblicare su Supabase la Edge Function agent-preview (in Files) con --no-verify-jwt: la pubblica l'utente; poi ripetere il test di accettazione senza AGENT_PREVIEW_URL.
+- [ ] Prova del simulatore e dell'approvazione del firmware con l'account vero: da qui il simulatore è stato provato solo dal lato server.
+- [ ] Da confermare con l'utente: forma di inputs.state (liveInfo, links, streamStats, agent{...}), codice internal_error, ingresso assente in una fotografia completa segnato anche come scollegato, uscite assenti lasciate invariate, campioni dei link cancellati dopo 24 ore, tolleranza dei limiti delle anteprime (4,5 s e 0,8 s), funzione in più agent_commit_preview.
+- Deciso (11/12/2026): nessun firmware certificato per ora, ogni StreamHub vero resta senza comandi finché owner o admin non approva il firmware dalle Impostazioni; register-agent resta com'è pubblicata (401 unauthorized, 410 token_used / token_expired / token_revoked).

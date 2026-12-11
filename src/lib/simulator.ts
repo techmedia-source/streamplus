@@ -6,10 +6,13 @@ import {
   residualLossPct,
   shouldWriteState,
   totalRxBitrate,
+  COMMAND_ERROR,
   type InputState,
+  type InputStateJson,
   type LinkStatistic,
   type LiveInfo,
   type LossReading,
+  type OutputState,
   type StreamStats,
   type StreamStatsEntry,
 } from "@/contracts/agent-contract";
@@ -20,6 +23,7 @@ import {
   inputQuality,
   linkHealth,
   linkQuality,
+  qualityReason,
   type Quality,
   type QualityThresholds,
 } from "./quality";
@@ -34,8 +38,8 @@ export const SIM_INPUT_COUNT = 8;
 /** Outputs of the fake StreamHub, by kind. */
 export const SIM_OUTPUTS = { sdi: 4, ndi: 2, ip: 2 } as const;
 export const SIM_OUTPUT_COUNT = SIM_OUTPUTS.sdi + SIM_OUTPUTS.ndi + SIM_OUTPUTS.ip;
-/** Link samples of the fake StreamHub older than this are deleted at each refresh. */
-export const SIM_SAMPLE_RETENTION_MS = 10 * 60_000;
+/** The fake Agent sends its heartbeat and its link samples this often, like the real one. */
+export const SIM_BEAT_MS = 5_000;
 /** Size of one transport packet of the fake stream, used to turn bitrate into packet counters. */
 export const SIM_PACKET_BYTES = 1316;
 
@@ -78,7 +82,7 @@ export interface SimInput {
   message: string | null;
   mission_id: string | null;
   quality: SimQuality | null;
-  state: InputState;
+  state: InputStateJson;
 }
 
 const isLive = (channel: number) => channel === CHANNEL.running || channel === CHANNEL.error;
@@ -316,6 +320,8 @@ export function seedInputs(rand: () => number = Math.random): SimInput[] {
           quality: connected
             ? inputQuality({ residualLossPct: 0, activeLinks: links.length, linksAtStart: null })
             : null,
+          links_active: connected ? links.length : null,
+          quality_reason: null,
         },
       },
     };
@@ -476,7 +482,13 @@ export function stepInput(
           liveInfo: null,
           links: input.state.links.map((link) => deadLink(link.name)),
           streamStats: null,
-          agent: { links_at_start: null, residual_loss_pct: null, quality: null },
+          agent: {
+            links_at_start: null,
+            residual_loss_pct: null,
+            quality: null,
+            links_active: null,
+            quality_reason: null,
+          },
         },
       },
       readings: [],
@@ -529,10 +541,8 @@ export function stepInput(
   const readings = keepLossWindow([...window, ...(reading ? [reading] : [])], now);
   const residual = residualLossPct(readings, now);
 
-  next.quality = inputQuality(
-    { residualLossPct: residual ?? 0, activeLinks: active, linksAtStart },
-    thresholds,
-  );
+  const health = { residualLossPct: residual ?? 0, activeLinks: active, linksAtStart };
+  next.quality = inputQuality(health, thresholds);
   next.lat = round(input.lat + (rand() - 0.5) * 0.0004, 6);
   next.lon = round(input.lon + (rand() - 0.5) * 0.0004, 6);
   next.state = {
@@ -543,6 +553,8 @@ export function stepInput(
       links_at_start: linksAtStart,
       residual_loss_pct: residual === null ? null : round(residual, 3),
       quality: next.quality,
+      links_active: active,
+      quality_reason: qualityReason(health, thresholds),
     },
   };
   return { input: next, readings };
@@ -560,16 +572,21 @@ export type SimMemory = ReadonlyMap<string, SimMemoryEntry>;
 
 export type SimRow = SimInput & { id: string };
 
-/** What one refresh writes for one input; `state`, `lat` and `lon` only when they are due. */
+/**
+ * What one refresh sends for one input: an `InputState` of the Agent contract (the database finds
+ * the input by `uid`), plus the row id the page uses; `state`, `lat` and `lon` only when due.
+ */
 export interface SimUpdate {
   id: string;
+  uid: string;
+  hub_index: number;
   channel_status: number;
   connection_status: number;
   recorder_status: number;
   message: string | null;
   mission_id: string | null;
   quality: SimQuality | null;
-  state?: InputState;
+  state?: InputStateJson;
   lat?: number;
   lon?: number;
 }
@@ -625,6 +642,8 @@ export function simulateTick(
 
     updates.push({
       id: row.id,
+      uid: row.uid,
+      hub_index: row.hub_index,
       channel_status: next.channel_status,
       connection_status: next.connection_status,
       recorder_status: next.recorder_status,
@@ -699,12 +718,55 @@ export function commandEffect(
   return {};
 }
 
-/** A command sent to a StreamHub that does not answer fails with this error. */
+/** What the fake Agent reports as `hub_last_error` while the fake StreamHub is made to fail. */
 export const SIM_HUB_ERRORS = {
   unreachable: "StreamHub did not answer (simulated)",
   auth_error: "401 Unauthorized: wrong api key (simulated)",
 } as const;
 export type SimHubFault = keyof typeof SIM_HUB_ERRORS;
+
+/** A command taken in charge while StreamHub fails ends with the Agent's own error code. */
+export const SIM_COMMAND_ERRORS: Record<SimHubFault, string> = {
+  unreachable: COMMAND_ERROR.hubUnreachable,
+  auth_error: COMMAND_ERROR.hubAuthError,
+};
+
+/** A seeded input as the fake Agent sends it: `custom_name` belongs to the organization, never sent. */
+export function toInputState({ custom_name: _custom, ...input }: SimInput): InputState {
+  return input;
+}
+
+/** The seeded outputs as the fake Agent sends them, each with the `uid` of the input it carries. */
+export function seedOutputStates(inputs: readonly SimInput[]): OutputState[] {
+  return seedOutputs().map(({ inputIndex, ...output }) => {
+    const input = inputIndex === null ? undefined : inputs[inputIndex];
+    return {
+      ...output,
+      input_uid: input?.uid ?? null,
+      // SDI and NDI: 0 stop, 2 play; IP: 1 idle, 2 running (StreamHub codes).
+      status: input ? 2 : output.kind === "ip" ? 1 : 0,
+    };
+  });
+}
+
+/** Status of a fake output: nothing routed, carrying a live input, or carrying an idle one. */
+export function simOutputStatus(inputChannel: number | null): number {
+  if (inputChannel === null) return 0;
+  return inputChannel === CHANNEL.running ? 2 : 1;
+}
+
+/** `inputs.state` after a command's effect: the links at start and the live parameters it changed. */
+export function applyEffectToState(state: InputStateJson, effect: SimCommandEffect): InputStateJson {
+  return {
+    ...state,
+    liveInfo:
+      effect.live_info && state.liveInfo ? { ...state.liveInfo, ...effect.live_info } : state.liveInfo,
+    agent:
+      effect.links_at_start === undefined
+        ? state.agent
+        : { ...state.agent, links_at_start: effect.links_at_start },
+  };
+}
 
 /** Faults that make the fake Agent send an alert event, as the real Agent will. */
 export type SimAlertFault = "liveDrop" | "disconnected" | "highLoss" | "mute";
