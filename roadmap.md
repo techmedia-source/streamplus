@@ -110,4 +110,5 @@ Fatto (via libera dell'11/12/2026): agents.dry_run e agents.started_at, agent_he
 - [x] Aggiornare tutte le azioni del workflow alle versioni con Node 24, verificate sui file ufficiali.
 - [x] Pacchetto e lockfile Agent allineati a 0.1.1, senza tag; 57 test Agent e 200 test app superati, tipi Agent verificati. Le tre correzioni erano già presenti e sono state riesercitate.
 - [x] Configurazione AGENT_IMAGE salvata con lo strumento dedicato; esiti verificati nel catalogo scuro/chiaro, YAML e controlli di compilazione senza errori. Procedura di installazione con account vero e nuova esecuzione GitHub Actions non provate in questo turno; i 29 test di accettazione sul database non rieseguiti.
-- [ ] Passare AGENT_IMAGE a 0.1.1: attende il tag agent-v0.1.1 creato dall'utente e la pubblicazione riuscita dell'immagine.
+- [x] Passare AGENT_IMAGE a 0.1.1 dopo la pubblicazione dell’immagine confermata dall’utente; aggiornamento salvato tramite il modulo dedicato, 16 test di installazione superati.
+- [ ] Pubblicare l’app con la configurazione aggiornata: controllo di sicurezza completato, richiesta di pubblicazione da inviare.
