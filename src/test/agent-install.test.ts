@@ -5,6 +5,8 @@ import {
   AGENT_IMAGE_PROVISIONAL,
   agentSetupState,
   dockerRunCommand,
+  envFileContents,
+  envFileCreateCommand,
   forgetEnrollment,
   hubSettingsState,
   isHubNameValid,
@@ -44,9 +46,23 @@ describe("Install command", () => {
     expect(command.trim().endsWith("ghcr.io/acme/streamplus-agent:1")).toBe(true);
   });
 
-  it("leaves the StreamHub address and API key as placeholders", () => {
-    expect(command).toContain("STREAMHUB_HOST=<IP_STREAMHUB>");
-    expect(command).toContain("STREAMHUB_API_KEY=<API_KEY>");
+  it("never carries the StreamHub API key or address: they come from the env file", () => {
+    expect(command).not.toContain("STREAMHUB_");
+    expect(command).toContain("--env-file streamplus.env");
+  });
+
+  it("keeps the Agent's data in a volume and restarts it unless stopped", () => {
+    expect(command).toContain("-v streamplus-agent:/data");
+    expect(command).toContain("--restart unless-stopped");
+  });
+
+  it("puts host, API key and the optional TLS fingerprint in streamplus.env, created with 600", () => {
+    expect(envFileCreateCommand()).toBe("install -m 600 /dev/null streamplus.env");
+    expect(envFileContents().split("\n")).toEqual([
+      "STREAMHUB_HOST=<IP_STREAMHUB>",
+      "STREAMHUB_API_KEY=<API_KEY>",
+      "# STREAMHUB_TLS_FINGERPRINT=<TLS_FINGERPRINT>",
+    ]);
   });
 });
 

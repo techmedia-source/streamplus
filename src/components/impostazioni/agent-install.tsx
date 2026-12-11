@@ -6,10 +6,13 @@ import { toast } from "sonner";
 
 import { ActionButton, FormError, Panel } from "@/components/account/fields";
 import { CommandSnippet } from "@/components/streamplus";
+import { AGENT_ENV_FILE, AGENT_ENV_FILE_MODE } from "@/contracts/agent-contract";
 import { useI18n } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import {
   dockerRunCommand,
+  envFileContents,
+  envFileCreateCommand,
   forgetEnrollment,
   minutesLeft,
   recallEnrollment,
@@ -17,6 +20,7 @@ import {
   rememberEnrollment,
   STREAMHUB_API_KEY_PLACEHOLDER,
   STREAMHUB_HOST_PLACEHOLDER,
+  STREAMHUB_TLS_FINGERPRINT_PLACEHOLDER,
 } from "@/lib/agent-install";
 import { getAgentInstallConfig } from "@/lib/agent-install.functions";
 import { errorKey } from "@/lib/errors";
@@ -136,7 +140,31 @@ export function AgentInstall({ orgId, hubId }: { orgId: string; hubId: string })
     return (
       <Panel title={hub.name} description={hub.location ?? undefined}>
         <section className="grid gap-3">
+          <h3 className="text-sm font-semibold">{t("install.step.env", { file: AGENT_ENV_FILE })}</h3>
+          <p className="text-sm text-text-muted">
+            {t("install.env.create.body", { mode: AGENT_ENV_FILE_MODE })}
+          </p>
+          <CommandSnippet
+            label={t("install.env.create.label")}
+            copyLabel={t("install.copy")}
+            command={envFileCreateCommand()}
+          />
+          <p className="text-sm text-text-muted">
+            {t("install.env.body", {
+              host: STREAMHUB_HOST_PLACEHOLDER,
+              key: STREAMHUB_API_KEY_PLACEHOLDER,
+              fingerprint: STREAMHUB_TLS_FINGERPRINT_PLACEHOLDER,
+            })}
+          </p>
+          <CommandSnippet
+            label={t("install.env.label", { file: AGENT_ENV_FILE })}
+            copyLabel={t("install.env.copy")}
+            command={envFileContents()}
+          />
+        </section>
+        <section className="grid gap-3 border-t border-line pt-4">
           <h3 className="text-sm font-semibold">{t("install.step.command")}</h3>
+          <p className="text-sm text-text-muted">{t("install.command.body")}</p>
           {image ? (
             <CommandSnippet
               label={t("install.command.label")}
@@ -155,15 +183,6 @@ export function AgentInstall({ orgId, hubId }: { orgId: string; hubId: string })
           )}
           <p className="text-sm text-text-muted tabular-nums">
             {t("install.expires", { minutes: minutesLeft(remembered.expiresAt, now) })}
-          </p>
-        </section>
-        <section className="grid gap-2 border-t border-line pt-4">
-          <h3 className="text-sm font-semibold">{t("install.step.run")}</h3>
-          <p className="text-sm text-text-muted">
-            {t("install.run.body", {
-              host: STREAMHUB_HOST_PLACEHOLDER,
-              key: STREAMHUB_API_KEY_PLACEHOLDER,
-            })}
           </p>
         </section>
         <div className="grid gap-3 border-t border-line pt-4">

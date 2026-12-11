@@ -1,4 +1,9 @@
-import { AGENT_ENV, ENROLLMENT_VALID_MINUTES } from "@/contracts/agent-contract";
+import {
+  AGENT_ENV,
+  AGENT_ENV_FILE,
+  AGENT_ENV_FILE_MODE,
+  ENROLLMENT_VALID_MINUTES,
+} from "@/contracts/agent-contract";
 
 import { hubLink, type AgentPulse, type StaleReason } from "./inputs";
 
@@ -11,6 +16,7 @@ export const AGENT_IMAGE_PROVISIONAL = "ghcr.io/<organizzazione-github>/streampl
 /** Placeholders the installer replaces on the local machine: the app never asks for them. */
 export const STREAMHUB_HOST_PLACEHOLDER = "<IP_STREAMHUB>";
 export const STREAMHUB_API_KEY_PLACEHOLDER = "<API_KEY>";
+export const STREAMHUB_TLS_FINGERPRINT_PLACEHOLDER = "<TLS_FINGERPRINT>";
 
 export const HUB_NAME_MIN = 2;
 export const HUB_NAME_MAX = 80;
@@ -34,7 +40,27 @@ export function isHubNameValid(name: string): boolean {
   return length >= HUB_NAME_MIN && length <= HUB_NAME_MAX;
 }
 
-/** The `docker run` shown by the install procedure, with the one-time token already in it. */
+/**
+ * Creates the env file empty and already private, before anything secret is written in it. The
+ * API key is then typed in an editor, so it never reaches the shell history.
+ */
+export function envFileCreateCommand(): string {
+  return `install -m ${AGENT_ENV_FILE_MODE} /dev/null ${AGENT_ENV_FILE}`;
+}
+
+/** What the installer writes in the env file; the TLS fingerprint is optional, so commented out. */
+export function envFileContents(): string {
+  return [
+    `${AGENT_ENV.hubHost}=${STREAMHUB_HOST_PLACEHOLDER}`,
+    `${AGENT_ENV.hubApiKey}=${STREAMHUB_API_KEY_PLACEHOLDER}`,
+    `# ${AGENT_ENV.hubTlsFingerprint}=${STREAMHUB_TLS_FINGERPRINT_PLACEHOLDER}`,
+  ].join("\n");
+}
+
+/**
+ * The `docker run` shown by the install procedure, with the one-time token already in it. The
+ * StreamHub address and API key are not on this line: they come from the env file.
+ */
 export function dockerRunCommand({
   image,
   backendUrl,
@@ -45,12 +71,12 @@ export function dockerRunCommand({
   token: string;
 }): string {
   return [
-    "docker run -d --name streamplus-agent --restart unless-stopped",
+    "docker run -d --name streamplus-agent",
+    `--env-file ${AGENT_ENV_FILE}`,
     `-e ${AGENT_ENV.backendUrl}=${backendUrl}`,
     `-e ${AGENT_ENV.enrollToken}=${token}`,
-    `-e ${AGENT_ENV.hubHost}=${STREAMHUB_HOST_PLACEHOLDER}`,
-    `-e ${AGENT_ENV.hubApiKey}=${STREAMHUB_API_KEY_PLACEHOLDER}`,
     "-v streamplus-agent:/data",
+    "--restart unless-stopped",
     image,
   ].join(" \\\n  ");
 }

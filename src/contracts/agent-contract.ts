@@ -459,13 +459,23 @@ export interface AgentEventPayload {
  */
 export const REGISTER_AGENT_FUNCTION = "register-agent";
 
-/** Environment variables of the Agent container, as written in the install command. */
+/**
+ * Environment variables of the Agent container. The first two go on the `docker run` line; the
+ * StreamHub ones live only in the env file on the local machine, never on the command line.
+ */
 export const AGENT_ENV = {
   backendUrl: "STREAMPLUS_URL",
   enrollToken: "STREAMPLUS_ENROLL_TOKEN",
   hubHost: "STREAMHUB_HOST",
   hubApiKey: "STREAMHUB_API_KEY",
+  /** Optional: pins the StreamHub's TLS certificate. */
+  hubTlsFingerprint: "STREAMHUB_TLS_FINGERPRINT",
 } as const;
+
+/** The env file with the StreamHub variables, created by hand next to the StreamHub. */
+export const AGENT_ENV_FILE = "streamplus.env";
+/** Permissions of the env file: readable by its owner only. */
+export const AGENT_ENV_FILE_MODE = "600";
 
 /** A one-time enrollment token stays valid this long (database rule). */
 export const ENROLLMENT_VALID_MINUTES = 30;

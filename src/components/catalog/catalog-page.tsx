@@ -48,7 +48,7 @@ import {
 } from "@/components/streamplus";
 import { EMPTY_INPUT_STATE, type InputState } from "@/contracts/agent-contract";
 import { useI18n } from "@/i18n";
-import { AGENT_IMAGE_PROVISIONAL, dockerRunCommand } from "@/lib/agent-install";
+import { AGENT_IMAGE_PROVISIONAL, dockerRunCommand, envFileContents } from "@/lib/agent-install";
 import { brandLabelKey } from "@/lib/brand";
 import { useNow } from "@/lib/freshness";
 import { STAGE_ORDER } from "@/lib/inputs";
@@ -1167,9 +1167,9 @@ export function CatalogPage() {
               })}
             />
             <CommandSnippet
-              label={t("install.command.label")}
-              copyLabel={t("install.copy")}
-              command="docker ps --filter name=streamplus-agent"
+              label={t("install.env.label", { file: "streamplus.env" })}
+              copyLabel={t("install.env.copy")}
+              command={envFileContents()}
             />
           </div>
         </Showcase>
