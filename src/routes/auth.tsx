@@ -150,7 +150,7 @@ function AuthPage() {
 
   return (
     <AuthFrame
-      title={t(title[mode])}
+      title={mode === "signin" ? null : t(title[mode])}
       description={
         invitation.data?.status === "valid"
           ? t("auth.invitedTo", {

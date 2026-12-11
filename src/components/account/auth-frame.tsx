@@ -10,7 +10,7 @@ export function AuthFrame({
   children,
   footer,
 }: {
-  title: string;
+  title: string | null;
   description?: string | undefined;
   children: ReactNode;
   footer?: ReactNode;
@@ -28,10 +28,12 @@ export function AuthFrame({
         <div className="grid w-full max-w-md grid-cols-1 gap-6">
           {/* 320 px is the smallest width at which the logo may carry its pay off. */}
           <BrandLogo payoff className="mx-auto mb-4 w-80 max-w-full" />
-          <div className="grid gap-1">
-            <h1 className="text-xl font-semibold">{title}</h1>
-            {description ? <p className="text-sm text-text-muted">{description}</p> : null}
-          </div>
+          {title || description ? (
+            <div className="grid gap-1">
+              {title ? <h1 className="text-xl font-semibold">{title}</h1> : null}
+              {description ? <p className="text-sm text-text-muted">{description}</p> : null}
+            </div>
+          ) : null}
           <div className="grid grid-cols-1 gap-4 rounded-card border border-line bg-surface p-4">
             {children}
           </div>
