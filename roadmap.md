@@ -1,5 +1,9 @@
 # Roadmap
 
+## Identità visiva v1.2 (11/12/2026)
+- [x] Sostituite le scritte del logo con i sei PNG originali v1.2, nelle versioni verticale, con pay off e orizzontale per entrambi i temi.
+- [x] Mantenuti invariati simbolo Orbita, logo vivo, colori, carattere e icone già conformi (tracciati e PNG confrontati con i file forniti); proporzioni, accesso e catalogo verificati visivamente nei due temi, anche sotto 320 px, senza errori nel browser né risposte fallite; 215 test superati.
+
 ## Correzione logo ufficiale e pay off
 - [x] Scritta originale nelle due disposizioni e nei due temi, mantenendo il logo vivo.
 - [x] Pay off ripristinato nelle schermate di accesso a 320 px; sotto la larghezza minima resta il logo senza pay off.

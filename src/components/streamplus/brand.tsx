@@ -1,9 +1,11 @@
 import type { BrandDot } from "@/lib/brand";
 import { cn } from "@/lib/utils";
-import horizontalDark from "@/assets/streamplus-orizzontale-scuro.png.asset.json";
-import horizontalLight from "@/assets/streamplus-orizzontale-chiaro.png.asset.json";
-import payoffDark from "@/assets/streamplus-payoff-scuro.png.asset.json";
-import payoffLight from "@/assets/streamplus-payoff-chiaro.png.asset.json";
+import horizontalDark from "@/assets/streamplus-v12-orizzontale-scuro.png.asset.json";
+import horizontalLight from "@/assets/streamplus-v12-orizzontale-chiaro.png.asset.json";
+import verticalDark from "@/assets/streamplus-v12-logo-scuro.png.asset.json";
+import verticalLight from "@/assets/streamplus-v12-logo-chiaro.png.asset.json";
+import payoffDark from "@/assets/streamplus-v12-payoff-scuro.png.asset.json";
+import payoffLight from "@/assets/streamplus-v12-payoff-chiaro.png.asset.json";
 
 import { ORBIT_INNER, ORBIT_INNER_SMALL, ORBIT_OUTER, ORBIT_OUTER_SMALL } from "./brand-paths";
 
@@ -127,9 +129,33 @@ export function BrandLogo({
   className,
 }: BrandLogoProps) {
   const horizontal = layout === "horizontal";
+  const art = horizontal
+    ? {
+        width: 1644,
+        height: 430,
+        dark: horizontalDark.url,
+        light: horizontalLight.url,
+        symbol: "translate(81.5 81.5) scale(2.65)",
+      }
+    : payoff
+      ? {
+          width: 1618,
+          height: 704,
+          dark: payoffDark.url,
+          light: payoffLight.url,
+          symbol: "translate(79 79) scale(3.6)",
+        }
+      : {
+          width: 1618,
+          height: 592,
+          dark: verticalDark.url,
+          light: verticalLight.url,
+          symbol: "translate(79 79) scale(3.6)",
+        };
+
   return (
     <svg
-      viewBox={horizontal ? "0 0 1491 270" : payoff ? "0 0 1499 549" : "0 0 1499 411"}
+      viewBox={`0 0 ${art.width} ${art.height}`}
       role="img"
       aria-label={["StreamPlus", payoff && !horizontal ? `${BRAND_PAYOFF}.` : null, label].filter(Boolean).join(" · ")}
       data-brand-dot={dot}
@@ -139,28 +165,22 @@ export function BrandLogo({
       className={cn("block h-auto shrink-0 overflow-hidden text-text", className)}
     >
       <image
-        href={horizontal ? horizontalDark.url : payoffDark.url}
-        width={horizontal ? 1491 : 1499}
-        height={horizontal ? 270 : 549}
+        href={art.dark}
+        width={art.width}
+        height={art.height}
         style={{ display: "var(--brand-dark-art)" }}
         aria-hidden="true"
       />
       <image
-        href={horizontal ? horizontalLight.url : payoffLight.url}
-        width={horizontal ? 1491 : 1499}
-        height={horizontal ? 270 : 549}
+        href={art.light}
+        width={art.width}
+        height={art.height}
         style={{ display: "var(--brand-light-art)" }}
         aria-hidden="true"
       />
-      {horizontal ? (
-          <g transform="translate(-17.5 2.5) scale(2.65)">
-            <Symbol dot={dot} degraded={degraded} small={false} />
-          </g>
-      ) : (
-          <g transform="translate(-27 -22) scale(3.6)">
-            <Symbol dot={dot} degraded={degraded} small={false} />
-          </g>
-      )}
+      <g transform={art.symbol}>
+        <Symbol dot={dot} degraded={degraded} small={false} />
+      </g>
     </svg>
   );
 }
