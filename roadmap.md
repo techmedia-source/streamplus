@@ -77,3 +77,11 @@ Fatto: funzioni del database (private.agent_from_token, agent_heartbeat, agent_s
 - [ ] Prova del simulatore e dell'approvazione del firmware con l'account vero: da qui il simulatore è stato provato solo dal lato server.
 - Confermato dall'utente (11/12/2026): forma di inputs.state, internal_error, ingresso assente segnato scollegato, campioni dei link 24 ore, tolleranze delle anteprime. Corretto: uscita assente in una fotografia completa segnata non presente (outputs.present), mai cancellata; anteprime dal vivo fuori dal database (agent_commit_preview solo miniature); x-agent-ip valido solo con la chiave di servizio.
 - Deciso (11/12/2026): nessun firmware certificato per ora, ogni StreamHub vero resta senza comandi finché owner o admin non approva il firmware dalle Impostazioni; register-agent resta com'è pubblicata (401 unauthorized, 410 token_used / token_expired / token_revoked).
+
+## Agent StreamPlus, PROMPT 8 (11/12/2026)
+Fatto: programma in /agent (Node 20, TypeScript strict), modalità prova predefinita, registrazione, battito, stato, link, comandi, eventi, anteprime, canale di avviso, HTTPS con impronta, filtro dei segreti nei log, 41 test con finto StreamHub e finta parte server, Dockerfile, flusso GitHub Actions, README; il comando della procedura guidata porta STREAMPLUS_KEY e le opzioni di sicurezza del contenitore.
+
+- [ ] Via libera dell'utente alla modifica del database (elenco inviato): agents.dry_run e agents.started_at, agent_heartbeat, agent_report_event con hub.unexpected_response e agent.events_dropped, private.hub_dry_run, commands_block_dry_run (errore agent_dry_run). Poi nell'app: etichetta "Modalità prova" e pulsanti disattivati con "StreamHub in modalità prova: comandi non attivi".
+- [ ] ORGANIZZAZIONE in .github/workflows/agent-image.yml e nel README: la decide l'utente; poi impostare AGENT_IMAGE.
+- [ ] Non provato qui: costruzione dell'immagine Docker (amd64/arm64), flusso GitHub Actions, StreamHub vero. Cinque punti da verificare al primo collegamento sono in agent/README.md.
+- [ ] Conferme dell'utente: codici di errore in più (dry_run, hub_timeout, unsupported_type, command_expired, hub_error, invalid_params, output_not_found), mojo.* non eseguiti, live.eject, files.list e forward.* con params.path, tempo massimo 45 s e conferma entro 10 s.

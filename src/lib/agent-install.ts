@@ -64,18 +64,24 @@ export function envFileContents(): string {
 export function dockerRunCommand({
   image,
   backendUrl,
+  backendKey,
   token,
 }: {
   image: string;
   backendUrl: string;
+  /** The publishable key of the web app. */
+  backendKey: string;
   token: string;
 }): string {
   return [
     "docker run -d --name streamplus-agent",
     `--env-file ${AGENT_ENV_FILE}`,
     `-e ${AGENT_ENV.backendUrl}=${backendUrl}`,
+    `-e ${AGENT_ENV.backendKey}=${backendKey}`,
     `-e ${AGENT_ENV.enrollToken}=${token}`,
     "-v streamplus-agent:/data",
+    // Read-only file system except /data, no added privileges: the Agent needs neither.
+    "--read-only --cap-drop ALL --security-opt no-new-privileges",
     "--restart unless-stopped",
     image,
   ].join(" \\\n  ");

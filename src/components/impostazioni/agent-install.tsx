@@ -173,6 +173,7 @@ export function AgentInstall({ orgId, hubId }: { orgId: string; hubId: string })
               command={dockerRunCommand({
                 image: image.image,
                 backendUrl: import.meta.env["VITE_SUPABASE_URL"] as string,
+                backendKey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string,
                 token: remembered.token,
               })}
             />

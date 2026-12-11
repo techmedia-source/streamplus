@@ -481,12 +481,16 @@ export interface AgentEventPayload {
 export const REGISTER_AGENT_FUNCTION = "register-agent";
 
 /**
- * Environment variables of the Agent container. The first two go on the `docker run` line; the
+ * Environment variables of the Agent container. The first three go on the `docker run` line; the
  * StreamHub ones live only in the env file on the local machine, never on the command line.
  */
 export const AGENT_ENV = {
   backendUrl: "STREAMPLUS_URL",
+  /** The publishable key of the web app, never the service role key: the Agent refuses that one. */
+  backendKey: "STREAMPLUS_KEY",
   enrollToken: "STREAMPLUS_ENROLL_TOKEN",
+  /** Default 1 (test mode: no command is executed on StreamHub); commands switch on only with 0. */
+  dryRun: "STREAMPLUS_DRY_RUN",
   hubHost: "STREAMHUB_HOST",
   hubApiKey: "STREAMHUB_API_KEY",
   /** Optional: pins the StreamHub's TLS certificate. */

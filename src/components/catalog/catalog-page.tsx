@@ -1179,6 +1179,7 @@ export function CatalogPage() {
               command={dockerRunCommand({
                 image: AGENT_IMAGE_PROVISIONAL,
                 backendUrl: "https://example.supabase.co",
+                backendKey: "sb_publishable_example",
                 token: "0000000000000000000000000000000000000000000000000000000000000000",
               })}
             />

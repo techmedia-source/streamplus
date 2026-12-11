@@ -1,0 +1,7 @@
+node_modules
+dist
+test
+*.md
+.gitignore
+vitest.config.ts
+tsconfig.test.json

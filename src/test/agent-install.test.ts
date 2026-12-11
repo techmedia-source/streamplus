@@ -37,7 +37,15 @@ describe("Install command", () => {
   const command = dockerRunCommand({
     image: "ghcr.io/acme/streamplus-agent:1",
     backendUrl: "https://example.supabase.co",
+    backendKey: "sb_publishable_abc",
     token: "tok123",
+  });
+
+  it("carries the publishable key and runs the container read-only, without added privileges", () => {
+    expect(command).toContain("STREAMPLUS_KEY=sb_publishable_abc");
+    expect(command).toContain("--read-only --cap-drop ALL --security-opt no-new-privileges");
+    // Test mode is the Agent's default: the command never switches commands on.
+    expect(command).not.toContain("STREAMPLUS_DRY_RUN");
   });
 
   it("carries the one-time token and the image from the setting", () => {
