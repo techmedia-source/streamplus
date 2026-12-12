@@ -31,6 +31,8 @@ use the editor.
 
 ## StreamPlus conventions
 
+- Sign-in broadcast video is public illustrative media served through asset pointers; it never reads operational data and waits for the browser's motion preference before requesting the clip. Why: keep the first screen lightweight and independent of authentication.
+
 - Colour, type, radius and motion tokens live only in `src/styles.css`, as hex values under `:root, .theme-dark` and `.theme-light`; components use the token classes (`bg-surface`, `text-text-muted`, `text-error`…), never literal colours. Why: one source for both themes, and `src/test/design-system.test.tsx` checks the values and their contrast there.
 - A theme is a scope class (`theme-dark` / `theme-light`) on `<html>` or on any container; shadcn aliases are re-declared in every scope. Why: the catalog renders both themes side by side. Do not use `dark:` variants in StreamPlus components.
 - Shadow namespaces and the type scale are closed in `@theme`; do not re-add shadows, gradients or other font sizes. Why: design language rule.

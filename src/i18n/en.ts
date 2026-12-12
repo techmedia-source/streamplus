@@ -2,6 +2,17 @@ import type { MessageKey } from "./it";
 
 export const en: Record<MessageKey, string> = {
   "app.tagline": "Control room in your pocket",
+  "auth.intro.label": "Your control room, anywhere",
+  "auth.intro.eyebrow": "Control room in your pocket",
+  "auth.intro.title": "Every live feed. One place to stay in control.",
+  "auth.intro.body": "Live feeds, routing, locations and alerts for your StreamHubs. From your phone to the control room.",
+  "auth.intro.feeds": "Live feeds and routing",
+  "auth.intro.map": "Unit map",
+  "auth.intro.alerts": "Alerts and notifications",
+  "auth.video.label": "Illustrative livestreaming signal animation",
+  "auth.video.caption": "From sources to the control room",
+  "auth.video.pause": "Pause video",
+  "auth.video.play": "Play video",
   "app.description": "Manage the live feeds arriving on your Haivision StreamHubs from your phone.",
   "app.inProgress": "The operational screens are being prepared.",
   "app.openCatalog": "Open the component catalog",

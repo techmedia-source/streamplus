@@ -9,11 +9,13 @@ export function AuthFrame({
   description,
   children,
   footer,
+  presentation,
 }: {
   title: string | null;
   description?: string | undefined;
   children: ReactNode;
   footer?: ReactNode;
+  presentation?: ReactNode;
 }) {
   const { t } = useI18n();
   return (
@@ -24,10 +26,11 @@ export function AuthFrame({
           <LocaleToggle />
         </div>
       </header>
-      <main className="flex flex-1 items-start justify-center px-4 py-8 sm:items-center">
-        <div className="grid w-full max-w-md grid-cols-1 gap-6">
+      <main className={presentation ? "mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 px-5 pb-10 pt-6 sm:px-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-16 lg:py-12" : "flex flex-1 items-start justify-center px-4 py-8 sm:items-center"}>
+        {presentation}
+        <div className="mx-auto grid w-full max-w-md grid-cols-1 gap-6">
           {/* Original vertical logo with pay off, at its approved minimum width. */}
-          <div className="@container mb-4 w-full">
+          <div className={presentation ? "hidden" : "@container mb-4 w-full"}>
             <BrandLogo payoff className="mx-auto hidden w-80 @[320px]:block" />
             <BrandLogo className="mx-auto w-64 max-w-full @[320px]:hidden" />
           </div>

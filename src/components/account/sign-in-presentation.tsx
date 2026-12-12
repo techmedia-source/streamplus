@@ -1,0 +1,30 @@
+import { Radio, Layers3, MapPin, Bell } from "lucide-react";
+
+import { BrandLogo } from "@/components/streamplus";
+import { useI18n } from "@/i18n";
+
+/** Public introduction only; it never displays organization or operational state. */
+export function SignInPresentation() {
+  const { t } = useI18n();
+  return (
+    <section className="grid min-w-0 gap-4 lg:gap-6" aria-label={t("auth.intro.label")}>
+      <div className="@container w-full">
+        <BrandLogo payoff className="hidden w-80 @[320px]:block" />
+        <BrandLogo className="w-64 max-w-full @[320px]:hidden" />
+      </div>
+      <div className="grid max-w-lg gap-3">
+        <p className="hidden items-center gap-2 text-sm font-semibold text-info lg:flex">
+          <Radio aria-hidden="true" className="size-4" />
+          {t("auth.intro.eyebrow")}
+        </p>
+        <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{t("auth.intro.title")}</h2>
+        <p className="hidden text-base text-text-muted lg:block">{t("auth.intro.body")}</p>
+      </div>
+      <div className="hidden flex-wrap gap-x-5 gap-y-3 border-t border-line pt-5 text-sm text-text-muted lg:flex">
+        <span className="flex items-center gap-2"><Layers3 aria-hidden="true" className="size-4 text-info" />{t("auth.intro.feeds")}</span>
+        <span className="flex items-center gap-2"><MapPin aria-hidden="true" className="size-4 text-info" />{t("auth.intro.map")}</span>
+        <span className="flex items-center gap-2"><Bell aria-hidden="true" className="size-4 text-info" />{t("auth.intro.alerts")}</span>
+      </div>
+    </section>
+  );
+}
