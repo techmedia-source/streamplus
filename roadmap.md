@@ -1,5 +1,8 @@
 # Roadmap
 
+## Allineamento pagina di accesso
+- [x] Introduzione a tutta larghezza sopra video e accesso, titolo di accesso allineato al video; dicitura approvata «Il centro di controllo delle tue dirette». Verificati i due temi, telefono, inglese e passaggi registrazione/recupero; 219 test superati.
+
 ## Pagina di accesso con video broadcast
 - [x] Composizione approvata: presentazione a sinistra, accesso a destra; logo v1.2 separato dal video; funzioni di accesso invariate.
 - [x] Video silenzioso di 8 secondi, 165.796 byte, pausa e alternativa statica; riproduzione reale nei due temi, telefono, inglese e mancato caricamento con movimento ridotto verificati. 219 test superati.

@@ -149,7 +149,7 @@ export const it = {
   "gate.error": "Non riesco a leggere i tuoi dati di accesso.",
   "auth.signIn.title": "Accedi a StreamPlus",
   "auth.intro.label": "La tua regia, ovunque",
-  "auth.intro.eyebrow": "Control room in tasca",
+  "auth.intro.eyebrow": "Il centro di controllo delle tue dirette",
   "auth.intro.title": "Ogni diretta. Un unico punto di controllo.",
   "auth.intro.body": "Dirette, regia, posizioni e allarmi dei tuoi StreamHub. Dal telefono alla sala di controllo.",
   "auth.intro.feeds": "Dirette e regia",

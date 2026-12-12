@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import { AuthFrame } from "@/components/account/auth-frame";
-import { SignInPresentation } from "@/components/account/sign-in-presentation";
+import { SignInHeading, SignInPresentation } from "@/components/account/sign-in-presentation";
 import { ActionButton, FormError, TextField } from "@/components/account/fields";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n, type MessageKey } from "@/i18n";
@@ -125,7 +125,7 @@ function AuthPage() {
 
   if (sent) {
     return (
-      <AuthFrame title={t("auth.sent.title")} presentation={<SignInPresentation />}>
+      <AuthFrame title={t("auth.sent.title")} presentationHeading={<SignInHeading />} presentation={<SignInPresentation />}>
         <div className="flex items-start gap-3">
           <MailCheck aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-ready" />
           <p className="text-base">{t(`auth.sent.${sent}`, { email })}</p>
@@ -151,6 +151,7 @@ function AuthPage() {
 
   return (
     <AuthFrame
+      presentationHeading={<SignInHeading />}
       presentation={<SignInPresentation />}
       title={t(title[mode])}
       description={

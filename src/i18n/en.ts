@@ -3,7 +3,7 @@ import type { MessageKey } from "./it";
 export const en: Record<MessageKey, string> = {
   "app.tagline": "Control room in your pocket",
   "auth.intro.label": "Your control room, anywhere",
-  "auth.intro.eyebrow": "Control room in your pocket",
+  "auth.intro.eyebrow": "The control centre for your live feeds",
   "auth.intro.title": "Every live feed. One place to stay in control.",
   "auth.intro.body": "Live feeds, routing, locations and alerts for your StreamHubs. From your phone to the control room.",
   "auth.intro.feeds": "Live feeds and routing",
