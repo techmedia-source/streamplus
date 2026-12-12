@@ -2,6 +2,9 @@ import { Radio, Layers3, MapPin, Bell } from "lucide-react";
 
 import { BrandLogo } from "@/components/streamplus";
 import { useI18n } from "@/i18n";
+import clip from "@/assets/videos/streamplus-signin-loop.mp4.asset.json";
+import poster from "@/assets/videos/streamplus-signin-loop-poster.jpg.asset.json";
+import { BroadcastVideo } from "./broadcast-video";
 
 /** Public introduction only; it never displays organization or operational state. */
 export function SignInPresentation() {
@@ -20,6 +23,7 @@ export function SignInPresentation() {
         <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{t("auth.intro.title")}</h2>
         <p className="hidden text-base text-text-muted lg:block">{t("auth.intro.body")}</p>
       </div>
+      <BroadcastVideo src={clip.url} poster={poster.url} />
       <div className="hidden flex-wrap gap-x-5 gap-y-3 border-t border-line pt-5 text-sm text-text-muted lg:flex">
         <span className="flex items-center gap-2"><Layers3 aria-hidden="true" className="size-4 text-info" />{t("auth.intro.feeds")}</span>
         <span className="flex items-center gap-2"><MapPin aria-hidden="true" className="size-4 text-info" />{t("auth.intro.map")}</span>

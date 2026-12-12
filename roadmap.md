@@ -2,7 +2,7 @@
 
 ## Pagina di accesso con video broadcast
 - [x] Composizione approvata: presentazione a sinistra, accesso a destra; logo v1.2 separato dal video; funzioni di accesso invariate.
-- [ ] Video silenzioso di circa 8 secondi sotto 2 MB, pausa e alternativa statica; verifiche nei due temi, telefono e movimento ridotto.
+- [x] Video silenzioso di 8 secondi, 165.796 byte, pausa e alternativa statica; riproduzione reale nei due temi, telefono, inglese e mancato caricamento con movimento ridotto verificati. 219 test superati.
 
 ## Identità visiva v1.2 (11/12/2026)
 - [x] Sostituite le scritte del logo con i sei PNG originali v1.2, nelle versioni verticale, con pay off e orizzontale per entrambi i temi.
