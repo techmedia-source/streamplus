@@ -149,6 +149,8 @@ export const it = {
   "gate.error": "Non riesco a leggere i tuoi dati di accesso.",
   "auth.signIn.title": "Accedi a StreamPlus",
   "auth.footer.credit": "© 2026 · TECHMEDIA · STRUMENTO INTERNO",
+  "auth.line.pause": "Pausa animazione linea",
+  "auth.line.play": "Riprendi animazione linea",
   "auth.intro.label": "La tua regia, ovunque",
   "auth.intro.eyebrow": "Il centro di controllo delle tue dirette",
   "auth.intro.title": "Ogni diretta. Un unico punto di controllo.",

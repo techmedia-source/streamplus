@@ -39,6 +39,12 @@
   --drop-shadow-*: initial;
 
   --animate-onair-pulse: onair-pulse 2s ease-in-out infinite;
+  --animate-auth-signal: auth-signal 8s linear infinite;
+
+  @keyframes auth-signal {
+    from { transform: translateX(0); }
+    to { transform: translateX(calc(100% - 8px)); }
+  }
 
   @keyframes onair-pulse {
     0%,

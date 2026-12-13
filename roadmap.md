@@ -1,5 +1,9 @@
 # Roadmap
 
+## Titolo e linea della pagina di accesso
+- [x] Titolo centrato sul box login e punto rosso da sinistra a destra, con pausa e rispetto delle animazioni ridotte.
+- [x] Verificati nel browser titolo centrato, punto da sinistra a destra, pausa/ripresa e movimento ridotto; box allineati e telefono invariato. 15 test video e design system superati.
+
 ## Footer della pagina di accesso
 - [x] Aggiunto il footer approvato: linea sottile, logo StreamPlus centrato e dicitura TechMedia nelle due lingue, senza gradienti.
 - [x] Verificato nel browser su desktop e telefono, nei due temi e in inglese: logo centrato, nessuno sbordamento, video e accesso ancora allineati; 15 test video e design system superati.

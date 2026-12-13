@@ -149,6 +149,8 @@ export const en: Record<MessageKey, string> = {
   "gate.error": "Your access details could not be read.",
   "auth.signIn.title": "Sign in to StreamPlus",
   "auth.footer.credit": "© 2026 · TECHMEDIA · INTERNAL TOOL",
+  "auth.line.pause": "Pause line animation",
+  "auth.line.play": "Resume line animation",
   "auth.signUp.title": "Create your account",
   "auth.signIn": "Sign in",
   "auth.signUp": "Sign up",
