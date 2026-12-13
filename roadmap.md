@@ -1,5 +1,9 @@
 # Roadmap
 
+## Nuovo video di accesso (13 dicembre 2026)
+- [ ] Sostituire il video bocciato dal team live con i tre passaggi approvati: «Dirette», «Regia», «Tutto sotto controllo», titoli leggibili e movimenti sobri; italiano e inglese.
+- [ ] Verificare video reale, pausa, immagine statica e leggibilità su desktop e telefono, mantenendo gli allineamenti.
+
 ## Allineamento pagina di accesso
 - [x] Introduzione a tutta larghezza sopra video e accesso, titolo di accesso allineato al video; dicitura approvata «Il centro di controllo delle tue dirette». Verificati i due temi, telefono, inglese e passaggi registrazione/recupero; 219 test superati.
 
