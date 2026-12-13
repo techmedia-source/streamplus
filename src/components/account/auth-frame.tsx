@@ -61,6 +61,12 @@ export function AuthFrame({
         </div>
         )}
       </main>
+      {presentation ? (
+        <footer className="grid shrink-0 justify-items-center gap-3 border-t border-info/40 px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-7 text-center">
+          <BrandLogo layout="horizontal" className="w-40" />
+          <p className="font-mono text-xs tracking-widest text-text-muted">{t("auth.footer.credit")}</p>
+        </footer>
+      ) : null}
     </div>
   );
 }

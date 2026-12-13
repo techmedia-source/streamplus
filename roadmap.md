@@ -1,5 +1,9 @@
 # Roadmap
 
+## Footer della pagina di accesso
+- [x] Aggiunto il footer approvato: linea sottile, logo StreamPlus centrato e dicitura TechMedia nelle due lingue, senza gradienti.
+- [x] Verificato nel browser su desktop e telefono, nei due temi e in inglese: logo centrato, nessuno sbordamento, video e accesso ancora allineati; 15 test video e design system superati.
+
 ## Nuovo video di accesso (13 dicembre 2026)
 - [x] Sostituito il video bocciato dal team live con i tre passaggi approvati: «Dirette», «Regia», «Tutto sotto controllo», titoli grandi; italiano e inglese, 8 secondi silenziosi, 443/470 KB.
 - [x] Verificati nel browser video reale, pausa/ripresa, cambio lingua, immagine statica senza richiesta del clip con movimento ridotto e leggibilità a 348 px; allineamenti invariati. Test video: 2 superati.
