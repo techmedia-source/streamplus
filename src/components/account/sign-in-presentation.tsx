@@ -2,8 +2,10 @@ import { Radio, Layers3, MapPin, Bell } from "lucide-react";
 
 import { BrandLogo } from "@/components/streamplus";
 import { useI18n } from "@/i18n";
-import clip from "@/assets/videos/streamplus-signin-loop.mp4.asset.json";
-import poster from "@/assets/videos/streamplus-signin-loop-poster.jpg.asset.json";
+import clipIt from "@/assets/videos/streamplus-signin-loop_it.mp4.asset.json";
+import clipEn from "@/assets/videos/streamplus-signin-loop_en.mp4.asset.json";
+import posterIt from "@/assets/videos/streamplus-signin-poster_it.png.asset.json";
+import posterEn from "@/assets/videos/streamplus-signin-poster_en.png.asset.json";
 import { BroadcastVideo } from "./broadcast-video";
 
 /** Public introduction only; it never displays organization or operational state. */
@@ -34,11 +36,13 @@ export function SignInHeading() {
 }
 
 export function SignInPresentation() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const clip = locale === "it" ? clipIt : clipEn;
+  const poster = locale === "it" ? posterIt : posterEn;
   return (
     <div className="grid min-w-0 gap-4 lg:contents">
       <div className="grid min-w-0 lg:col-start-1 lg:row-start-4">
-        <BroadcastVideo src={clip.url} poster={poster.url} />
+        <BroadcastVideo key={locale} src={clip.url} poster={poster.url} />
       </div>
       <div className="hidden flex-wrap gap-x-5 gap-y-3 border-t border-line pt-5 text-sm text-text-muted lg:col-start-1 lg:row-start-5 lg:flex">
         <span className="flex items-center gap-2"><Layers3 aria-hidden="true" className="size-4 text-info" />{t("auth.intro.feeds")}</span>
