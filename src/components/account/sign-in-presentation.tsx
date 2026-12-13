@@ -37,7 +37,9 @@ export function SignInPresentation() {
   const { t } = useI18n();
   return (
     <div className="grid min-w-0 gap-4 lg:contents">
-      <BroadcastVideo src={clip.url} poster={poster.url} />
+      <div className="grid min-w-0 lg:col-start-1 lg:row-start-4">
+        <BroadcastVideo src={clip.url} poster={poster.url} />
+      </div>
       <div className="hidden flex-wrap gap-x-5 gap-y-3 border-t border-line pt-5 text-sm text-text-muted lg:col-start-1 lg:row-start-5 lg:flex">
         <span className="flex items-center gap-2"><Layers3 aria-hidden="true" className="size-4 text-info" />{t("auth.intro.feeds")}</span>
         <span className="flex items-center gap-2"><MapPin aria-hidden="true" className="size-4 text-info" />{t("auth.intro.map")}</span>

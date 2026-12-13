@@ -40,11 +40,11 @@ export function AuthFrame({
       <main className={presentation ? "mx-auto grid w-full max-w-6xl flex-1 content-center gap-6 px-5 pb-10 pt-6 sm:px-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-x-16 lg:py-12" : "flex flex-1 items-start justify-center px-4 py-8 sm:items-center"}>
         {presentationBrand ? <div className="min-w-0 lg:col-span-2 lg:row-start-1">{presentationBrand}</div> : null}
         {presentationHeading ? <div className="min-w-0 lg:col-start-1 lg:row-start-2">{presentationHeading}</div> : null}
-        {presentation ? <div aria-hidden="true" className="hidden h-px bg-line lg:col-span-2 lg:row-start-3 lg:block" /> : null}
+        {presentation ? <div aria-hidden="true" data-testid="auth-separator" className="hidden h-px self-center bg-line lg:col-span-2 lg:col-start-1 lg:row-start-3 lg:block" /> : null}
         {presentation}
         {presentation ? (
           <>
-            <div className="min-w-0 lg:col-start-2 lg:row-start-2 lg:self-start">{heading}</div>
+            <div className="min-w-0 lg:z-10 lg:col-start-2 lg:row-start-3 lg:w-fit lg:max-w-full lg:self-center lg:bg-bg lg:pr-4">{heading}</div>
             <div className="mx-auto grid w-full max-w-md lg:col-start-2 lg:row-start-4">{form}</div>
             {footer ? <div className="grid gap-2 text-sm text-text-muted lg:col-start-2 lg:row-start-5">{footer}</div> : null}
           </>
